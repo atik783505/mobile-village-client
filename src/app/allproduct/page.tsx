@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { getAllProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
@@ -9,7 +9,7 @@ import ProductFiltersClient from './ProductFiltersClient';
 import PageLoader from '@/components/ui/PageLoader';
 import { useSearchParams } from 'next/navigation';
 
-const Allproduct = () => {
+function AllProductContent() {
   const [products, setProducts] = useState<ProductData[]>([]);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
@@ -161,6 +161,12 @@ const Allproduct = () => {
       )}
     </div>
   );
-};
+}
 
-export default Allproduct;
+export default function Allproduct() {
+  return (
+    <Suspense fallback={<PageLoader message="Loading products..." />}>
+      <AllProductContent />
+    </Suspense>
+  );
+}

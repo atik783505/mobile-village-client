@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 
@@ -12,7 +12,7 @@ const SORT_OPTIONS = [
   { label: 'Price: High', value: 'price_desc' },
 ];
 
-export default function ProductFiltersClient() {
+function ProductFiltersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -155,5 +155,13 @@ export default function ProductFiltersClient() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProductFiltersClient() {
+  return (
+    <Suspense fallback={<div className="animate-pulse h-16 bg-gray-100 rounded-xl" />}>
+      <ProductFiltersContent />
+    </Suspense>
   );
 }
