@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useTransition, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 
 const CATEGORIES = ['Smartphone', 'Laptop', 'Accessories', 'Smartwatch', 'Earbuds', 'Chargers'];
@@ -12,22 +12,30 @@ const SORT_OPTIONS = [
   { label: 'Price: High', value: 'price_desc' },
 ];
 
-interface Props {
-  initialParams: Record<string, string | undefined>;
-}
-
-export default function ProductFiltersClient({ initialParams }: Props) {
+export default function ProductFiltersClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [showFilters, setShowFilters] = useState(false);
 
-  const [search,   setSearch]   = useState(initialParams['search']   ?? '');
-  const [brand,    setBrand]    = useState(initialParams['brand']    ?? '');
-  const [category, setCategory] = useState(initialParams['category'] ?? '');
-  const [minPrice, setMinPrice] = useState(initialParams['minPrice'] ?? '');
-  const [maxPrice, setMaxPrice] = useState(initialParams['maxPrice'] ?? '');
-  const [inStock,  setInStock]  = useState(initialParams['inStock']  === 'true');
-  const [sortBy,   setSortBy]   = useState(initialParams['sortBy']   ?? 'newest');
+  const [search,   setSearch]   = useState('');
+  const [brand,    setBrand]    = useState('');
+  const [category, setCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [inStock,  setInStock]  = useState(false);
+  const [sortBy,   setSortBy]   = useState('newest');
+
+  // Sync state with URL params
+  useEffect(() => {
+    setSearch(searchParams.get('search') ?? '');
+    setBrand(searchParams.get('brand') ?? '');
+    setCategory(searchParams.get('category') ?? '');
+    setMinPrice(searchParams.get('minPrice') ?? '');
+    setMaxPrice(searchParams.get('maxPrice') ?? '');
+    setInStock(searchParams.get('inStock') === 'true');
+    setSortBy(searchParams.get('sortBy') ?? 'newest');
+  }, [searchParams]);
 
   const apply = (overrides: Record<string, string | boolean | undefined> = {}) => {
     const vals = {

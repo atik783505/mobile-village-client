@@ -1,15 +1,43 @@
-import { SingleProductProps } from '@/app/dashboard/admin/manage-product/[id]/page';
+'use client';
+
+import { useEffect, useState } from 'react';
 import { getProduct } from '@/lib/api/product';
 import React from 'react';
 import Image from 'next/image';
 import { CheckCircle2, XCircle, Tag, ShieldCheck } from 'lucide-react';
 import AddToCartButton from '@/components/AddToCart';
 import ReviewsSection from './ReviewsSection';
+import PageLoader from '@/components/ui/PageLoader';
+import { useParams } from 'next/navigation';
+import type { ProductData } from '@/types';
 
+const SingleProduct = () => {
+  const params = useParams();
+  const id = params.id as string;
+  const [product, setProduct] = useState<ProductData | null>(null);
+  const [loading, setLoading] = useState(true);
 
-const SingleProduct = async ({ params }: SingleProductProps) => {
-  const { id } = await params;
-  const product = await getProduct(id);
+  useEffect(() => {
+    const loadProduct = async () => {
+      setLoading(true);
+      const data = await getProduct(id);
+      setProduct(data);
+      setLoading(false);
+    };
+    loadProduct();
+  }, [id]);
+
+  if (loading) {
+    return <PageLoader message="Loading product details..." />;
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-gray-500">Product not found.</p>
+      </div>
+    );
+  }
 
   const {
     id: productId, 
@@ -25,7 +53,7 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
     sku,
     stock,
     specifications = {},
-  } = product || {};
+  } = product;
 
   const hasDiscount = discountPrice && discountPrice > 0;
   const discountPercentage = hasDiscount
@@ -107,10 +135,10 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
 
               <div className="flex items-center gap-4 text-sm">
                 <div className="flex items-center gap-1.5 font-medium">
-                  {isAvailable && stock > 0 ? (
+                  {isAvailable && (stock ?? 0) > 0 ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-green-600" />
-                      <span className="text-green-600">In Stock ({stock} available)</span>
+                      <span className="text-green-600">In Stock ({stock ?? 0} available)</span>
                     </>
                   ) : (
                     <>
@@ -123,13 +151,13 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
 
               {/* Purchase Component Call */}
               <AddToCartButton
-                productId={productId}
-                stock={stock}
-                isAvailable={isAvailable}
-                productName={name}
-                productPrice={price}
-                productDiscountPrice={discountPrice}
-                productImages={images}
+                productId={productId ?? ''}
+                stock={stock ?? 0}
+                isAvailable={isAvailable ?? false}
+                productName={name ?? 'Unknown Product'}
+                productPrice={price ?? 0}
+                productDiscountPrice={discountPrice ?? undefined}
+                productImages={images ?? []}
               />
 
             </div>
@@ -156,13 +184,13 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
             </div>
           </div>
 
-          {Object.keys(specifications).length > 0 && (
+          {Object.keys(specifications ?? {}).length > 0 && (
             <div>
               <h3 className="text-lg font-bold text-gray-900 mb-3">Specifications</h3>
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden max-w-2xl">
                 <table className="w-full text-sm text-left">
                   <tbody>
-                    {Object.entries(specifications).map(([key, value], idx) => (
+                    {Object.entries(specifications ?? {}).map(([key, value], idx) => (
                       <tr
                         key={key}
                         className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
@@ -183,7 +211,7 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
         </div>
 
         {/* Reviews section */}
-        <ReviewsSection productId={productId!} reviews={product?.reviews ?? []} avgRating={product?.avgRating ?? null} />
+        <ReviewsSection productId={productId ?? ''} reviews={product?.reviews ?? []} avgRating={product?.avgRating ?? null} />
       </div>
     </div>
   );

@@ -32,7 +32,6 @@ const navLinkMap = {
     { name: "Overview / Account", href: "/dashboard/user", icon: LuUser },
     { name: "Order History", href: "/dashboard/user/orders", icon: LuShoppingBag },
     { name: "Wishlist & Reviews", href: "/dashboard/user/wishlist", icon: LuHeart },
-    { name: "Cancellation Requests", href: "/account/cancellations", icon: LuCircleX },
   ],
   admin: [
     { name: "Dashboard Overview", href: "/dashboard", icon: LuLayoutDashboard },
@@ -41,7 +40,6 @@ const navLinkMap = {
     { name: "Customers", href: "/dashboard/admin/customers", icon: LuUsers },
     { name: "Coupons", href: "/dashboard/admin/coupons", icon: LuTag },
     { name: "Sales Report", href: "/dashboard/admin/reports", icon: LuHistory },
-    { name: "Transactions", href: "/dashboard/admin/transactions", icon: LuWarehouse },
   ]
 };
 

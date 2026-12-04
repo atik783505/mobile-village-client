@@ -1,27 +1,40 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { getAllProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
 import Link from 'next/link';
-import { unstable_noStore as noStore } from 'next/cache';
 import ProductFiltersClient from './ProductFiltersClient';
+import PageLoader from '@/components/ui/PageLoader';
+import { useSearchParams } from 'next/navigation';
 
-interface AllProductProps {
-  searchParams: Promise<Record<string, string | undefined>>;
-}
+const Allproduct = () => {
+  const [products, setProducts] = useState<ProductData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const searchParams = useSearchParams();
 
-const Allproduct = async ({ searchParams }: AllProductProps) => {
-  noStore();
-  const params = await searchParams;
+  useEffect(() => {
+    const loadProducts = async () => {
+      setLoading(true);
+      const allproducts = (await getAllProducts({
+        search:   searchParams.get('search') ?? undefined,
+        brand:    searchParams.get('brand') ?? undefined,
+        category: searchParams.get('category') ?? undefined,
+        minPrice: searchParams.get('minPrice') ?? undefined,
+        maxPrice: searchParams.get('maxPrice') ?? undefined,
+        inStock:  searchParams.get('inStock') === 'true',
+        sortBy:   searchParams.get('sortBy') as any,
+      })) || [];
+      setProducts(allproducts);
+      setLoading(false);
+    };
+    loadProducts();
+  }, [searchParams]);
 
-  const allproducts: ProductData[] = (await getAllProducts({
-    search:   params['search'],
-    brand:    params['brand'],
-    category: params['category'],
-    minPrice: params['minPrice'],
-    maxPrice: params['maxPrice'],
-    inStock:  params['inStock'] === 'true',
-    sortBy:   params['sortBy'] as any,
-  })) || [];
+  if (loading) {
+    return <PageLoader message="Loading products..." />;
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -30,23 +43,23 @@ const Allproduct = async ({ searchParams }: AllProductProps) => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">All Products</h1>
           <p className="text-sm text-gray-500 mt-1">
-            <span className="font-semibold text-gray-700">{allproducts.length}</span> products found
+            <span className="font-semibold text-gray-700">{products.length}</span> products found
           </p>
         </div>
       </div>
 
       {/* Filters — client component */}
-      <ProductFiltersClient initialParams={params} />
+      <ProductFiltersClient />
 
       {/* Product grid */}
-      {allproducts.length === 0 ? (
+      {products.length === 0 ? (
         <div className="text-center py-16 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
           <p className="text-gray-500 text-base font-medium">No products found.</p>
           <p className="text-gray-400 text-xs mt-1">Try adjusting your filters.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {allproducts.map((product) => {
+          {products.map((product) => {
             const stock       = product.stock ?? 0;
             const isOutOfStock = stock <= 0 && !product.isPreorder;
             const isLowStock  = stock > 0 && stock < 5;

@@ -1,20 +1,46 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { getFlashSaleProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
 import Link from 'next/link';
 import FlashSaleTimer from './FlashSaleTimer';
+import Spinner from './ui/Spinner';
 
-export async function FlashSaleSection() {
-  let products: ProductData[] = [];
-  try {
-    products = (await getFlashSaleProducts()) || [];
-  } catch {
-    return null;
+export function FlashSaleSection() {
+  const [products, setProducts] = useState<ProductData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadFlashSale = async () => {
+      try {
+        const data = (await getFlashSaleProducts()) || [];
+        setProducts(data);
+      } catch {
+        setProducts([]);
+      }
+      setLoading(false);
+    };
+    loadFlashSale();
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <div className="mb-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-500">Limited Time</p>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">⚡ Flash Sale</h2>
+        </div>
+        <div className="flex items-center justify-center py-20">
+          <Spinner size="lg" color="emerald" />
+        </div>
+      </section>
+    );
   }
 
   if (products.length === 0) return null;
 
-  // Earliest saleEndsAt among products that have one
   const earliest = products
     .map((p) => p.saleEndsAt)
     .filter(Boolean)

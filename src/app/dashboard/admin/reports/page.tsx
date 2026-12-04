@@ -1,15 +1,35 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { getReportAction, ReportData } from '@/lib/actions/report';
-import { unstable_noStore as noStore } from 'next/cache';
 import Link from 'next/link';
 import Image from 'next/image';
 import { TrendingUp, Package, AlertTriangle, ShoppingBag } from 'lucide-react';
+import Spinner from '@/components/ui/Spinner';
 
-export default async function ReportsPage() {
-  noStore();
-  const res = await getReportAction();
-  const report: ReportData = res.success && res.data
-    ? res.data
-    : { revenueByDay: {}, bestSellers: [], lowStock: [], outOfStock: [], totalRevenue: 0, orderCount: 0 };
+export default function ReportsPage() {
+  const [report, setReport] = useState<ReportData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadReport = async () => {
+      setLoading(true);
+      const res = await getReportAction();
+      setReport(res.success && res.data
+        ? res.data
+        : { revenueByDay: {}, bestSellers: [], lowStock: [], outOfStock: [], totalRevenue: 0, orderCount: 0 });
+      setLoading(false);
+    };
+    loadReport();
+  }, []);
+
+  if (loading || !report) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Spinner size="lg" color="emerald" />
+      </div>
+    );
+  }
 
   const days = Object.entries(report.revenueByDay).sort(([a], [b]) => a.localeCompare(b));
   const maxRev = Math.max(...days.map(([, v]) => v), 1);

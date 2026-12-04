@@ -1,17 +1,42 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { getAllProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
 import Link from 'next/link';
+import Spinner from './ui/Spinner';
 
-export default async function FeaturedProducts() {
-  let products: ProductData[] = [];
-  try {
-    const all: ProductData[] = (await getAllProducts()) || [];
-    // admin isFeatured=true mark korechhe seta agay dao, nahole newest 4
-    const featured = all.filter((p) => (p as any).isFeatured);
-    products = (featured.length > 0 ? featured : all).slice(0, 4);
-  } catch {
-    products = [];
+export default function FeaturedProducts() {
+  const [products, setProducts] = useState<ProductData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        const all: ProductData[] = (await getAllProducts()) || [];
+        const featured = all.filter((p) => (p as any).isFeatured);
+        setProducts((featured.length > 0 ? featured : all).slice(0, 4));
+      } catch {
+        setProducts([]);
+      }
+      setLoading(false);
+    };
+    loadProducts();
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <div className="mb-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Hand Picked</p>
+          <h2 className="text-2xl font-bold tracking-tight text-gray-900">Featured Products</h2>
+        </div>
+        <div className="flex items-center justify-center py-20">
+          <Spinner size="lg" color="emerald" />
+        </div>
+      </section>
+    );
   }
 
   if (products.length === 0) return null;
