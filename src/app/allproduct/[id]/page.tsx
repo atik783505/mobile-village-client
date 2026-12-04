@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import { CheckCircle2, XCircle, Tag, ShieldCheck } from 'lucide-react';
 import AddToCartButton from '@/components/AddToCart';
+import ReviewsSection from './ReviewsSection';
 
 
 const SingleProduct = async ({ params }: SingleProductProps) => {
@@ -180,6 +181,9 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
             </div>
           )}
         </div>
+
+        {/* Reviews section */}
+        <ReviewsSection productId={productId!} reviews={product?.reviews ?? []} avgRating={product?.avgRating ?? null} />
       </div>
     </div>
   );

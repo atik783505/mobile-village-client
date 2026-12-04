@@ -5,16 +5,17 @@ import { ShoppingBag, ChevronRight, Package } from 'lucide-react';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const statusColor: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-700 border-amber-200',
+  PENDING:   'bg-amber-100 text-amber-700 border-amber-200',
   CONFIRMED: 'bg-blue-100 text-blue-700 border-blue-200',
-  PROCESSING: 'bg-purple-100 text-purple-700 border-purple-200',
-  SHIPPED: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  PACKED:    'bg-cyan-100 text-cyan-700 border-cyan-200',
+  SHIPPED:   'bg-indigo-100 text-indigo-700 border-indigo-200',
   DELIVERED: 'bg-emerald-100 text-emerald-700 border-emerald-200',
   CANCELLED: 'bg-red-100 text-red-700 border-red-200',
+  PREORDER:  'bg-purple-100 text-purple-700 border-purple-200',
 };
 
 const statusStep: Record<string, number> = {
-  PENDING: 1, CONFIRMED: 2, PROCESSING: 3, SHIPPED: 4, DELIVERED: 5, CANCELLED: 0,
+  PENDING: 1, CONFIRMED: 2, PACKED: 3, SHIPPED: 4, DELIVERED: 5, CANCELLED: 0, PREORDER: 1,
 };
 
 export default async function OrdersPage() {
@@ -140,7 +141,7 @@ export default async function OrdersPage() {
                       ))}
                     </div>
                     <div className="flex justify-between mt-1.5">
-                      {['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'].map((label, i) => (
+                      {['Pending', 'Confirmed', 'Packed', 'Shipped', 'Delivered'].map((label, i) => (
                         <span
                           key={label}
                           className={`text-[9px] font-medium ${i + 1 <= step ? 'text-emerald-600' : 'text-gray-300'}`}

@@ -1,4 +1,4 @@
-import { getAllProducts } from '@/lib/api/product';
+import { getFlashSaleProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -6,43 +6,42 @@ import FlashSaleTimer from './FlashSaleTimer';
 
 export async function FlashSaleSection() {
   let products: ProductData[] = [];
-
   try {
-    const all = await getAllProducts();
-    // discountPrice আছে এমন products আগে, তারপর বাকিগুলো — top 4
-    const sorted = (all || []).sort((a: ProductData, b: ProductData) => {
-      const aHas = a.discountPrice ? 1 : 0;
-      const bHas = b.discountPrice ? 1 : 0;
-      return bHas - aHas;
-    });
-    products = sorted.slice(0, 4);
+    products = (await getFlashSaleProducts()) || [];
   } catch {
-    products = [];
+    return null;
   }
 
   if (products.length === 0) return null;
 
+  // Earliest saleEndsAt among products that have one
+  const earliest = products
+    .map((p) => p.saleEndsAt)
+    .filter(Boolean)
+    .sort()[0] ?? null;
+
+  const display = products.slice(0, 4);
+
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-red-500">
-            Limited Time
-          </p>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            ⚡ Flash Sale
-          </h2>
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-500">Limited Time</p>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">⚡ Flash Sale</h2>
         </div>
-        <FlashSaleTimer hours={5} />
+        <div className="flex items-center gap-4">
+          <FlashSaleTimer targetDate={earliest} />
+          <Link href="/allproduct?sortBy=price_asc" className="text-sm font-medium text-gray-500 hover:text-emerald-600 transition-colors hidden sm:block">
+            View All →
+          </Link>
+        </div>
       </div>
 
-      {/* Product grid */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        {products.map((product) => {
-          const price = product.discountPrice ?? product.price;
+        {display.map((product) => {
+          const price      = product.discountPrice ?? product.price;
           const hasDiscount = product.discountPrice && product.discountPrice < product.price;
-          const off = hasDiscount
+          const off        = hasDiscount
             ? Math.round(((product.price - product.discountPrice!) / product.price) * 100)
             : null;
           const image = product.images?.[0];
@@ -53,24 +52,24 @@ export async function FlashSaleSection() {
               href={`/allproduct/${product.id}`}
               className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div className="relative aspect-square overflow-hidden bg-slate-100">
+              <div className="relative h-44 overflow-hidden bg-slate-100">
                 {image ? (
                   <Image
-                    src={image}
-                    alt={product.name}
-                    fill
-                    unoptimized
+                    src={image} alt={product.name} fill unoptimized
                     sizes="(max-width: 640px) 50vw, 25vw"
                     className="object-cover transition duration-300 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                    No Image
-                  </div>
+                  <div className="flex h-full items-center justify-center text-xs text-slate-400">No Image</div>
                 )}
                 {off && (
                   <span className="absolute left-2.5 top-2.5 rounded-lg bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
                     -{off}%
+                  </span>
+                )}
+                {product.isPreorder && (
+                  <span className="absolute right-2.5 top-2.5 rounded-lg bg-indigo-500 px-2 py-0.5 text-xs font-bold text-white">
+                    Pre-order
                   </span>
                 )}
               </div>

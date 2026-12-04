@@ -1,13 +1,47 @@
+'use server';
+
 import { serverFetch } from "../core/server";
 
+export interface ProductFilters {
+  search?: string;
+  brand?: string;
+  category?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  inStock?: boolean;
+  sortBy?: 'newest' | 'price_asc' | 'price_desc';
+}
 
-export const getAllProducts = async () => {
+function buildQuery(filters: ProductFilters = {}): string {
+  const params = new URLSearchParams();
+  if (filters.search)    params.set('search',   filters.search);
+  if (filters.brand)     params.set('brand',    filters.brand);
+  if (filters.category)  params.set('category', filters.category);
+  if (filters.minPrice)  params.set('minPrice', filters.minPrice);
+  if (filters.maxPrice)  params.set('maxPrice', filters.maxPrice);
+  if (filters.inStock)   params.set('inStock',  'true');
+  if (filters.sortBy && filters.sortBy !== 'newest') params.set('sortBy', filters.sortBy);
+  const q = params.toString();
+  return q ? `?${q}` : '';
+}
+
+export const getAllProducts = async (filters?: ProductFilters) => {
   try {
-    const res = await serverFetch('/api/products');
+    const res = await serverFetch(`/api/products${buildQuery(filters)}`);
     return res.data;
   } catch (error) {
     console.error('Error fetching products:', error);
     throw error;
+  }
+};
+
+export const getFlashSaleProducts = async () => {
+  try {
+    const res = await serverFetch('/api/products/flash-sale');
+    return res.data;
+  } catch (error) {
+    console.error('Error fetching flash sale products:', error);
+    return [];
   }
 };
 

@@ -1,25 +1,59 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import CartView from '@/components/AllCart';
 import { getCartAction } from '@/lib/api/cart';
 import { CartData } from '@/types';
+import { useSession } from '@/lib/auth-client';
+import Spinner from '@/components/ui/Spinner';
 
-// Server component — cart data server e fetch kore client e pass kore
-export default async function CartPage() {
-  // Server side e session thakle cart fetch kora hoy
-  // na thakle null pass kora hoy, client localStorage theke dhekaabe
-  let serverCart: CartData | null = null;
-  try {
-    const res = await getCartAction();
-    if (res.success && res.data) {
-      const raw = res.data as CartData;
-      // product null/undefined hole filter kore dao
-      serverCart = {
-        ...raw,
-        items: raw.items?.filter((item) => item.product != null) ?? [],
-      };
-    }
-  } catch {
-    // Login na thakle error ashte pare — guest mode e cholbe
-    serverCart = null;
+export default function CartPage() {
+  const { data: session, isPending } = useSession();
+  const [serverCart, setServerCart] = useState<CartData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (isPending) return;
+
+    const loadCart = async () => {
+      // Guest — serverCart null, localStorage theke dekhabe
+      if (!session?.user) {
+        console.log('[CartPage] Guest mode — using localStorage');
+        setServerCart(null);
+        setLoading(false);
+        return;
+      }
+
+      // Logged-in — server cart fetch koro
+      try {
+        const res = await getCartAction();
+        if (res.success && res.data) {
+          const raw = res.data as CartData;
+          setServerCart({
+            ...raw,
+            items: raw.items?.filter((item: any) => item.product != null) ?? [],
+          });
+          console.log('[CartPage] Loaded server cart');
+        } else {
+          setServerCart(null);
+        }
+      } catch (err) {
+        console.log('[CartPage] Failed to load server cart:', err);
+        setServerCart(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCart();
+  }, [session, isPending]);
+
+  if (loading || isPending) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Spinner size="lg" color="emerald" />
+      </div>
+    );
   }
 
   return (

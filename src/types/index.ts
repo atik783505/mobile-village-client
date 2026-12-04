@@ -1,5 +1,5 @@
 export interface ProductData {
-    id?: string; // create-e lagbe na, update-e lagbe
+    id?: string;
     name: string;
     shortDescription?: string;
     fullDescription?: string;
@@ -10,7 +10,21 @@ export interface ProductData {
     brand?: string | null;
     sku: string;
     discountPrice?: number | null;
+    saleEndsAt?: string | null;
+    isAvailable?: boolean;
+    isFeatured?: boolean;
+    isPreorder?: boolean;
     specifications?: Record<string, string | number | boolean> | null;
+    avgRating?: number | null;
+    reviews?: ReviewData[];
+}
+
+export interface ReviewData {
+    id: string;
+    rating: number;
+    comment?: string | null;
+    createdAt: string;
+    user: { id: string; name: string; image?: string | null };
 }
 
 export interface AddToCartButtonProps {

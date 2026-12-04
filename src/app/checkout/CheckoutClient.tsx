@@ -33,13 +33,17 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<{ id: string; totalPrice: number } | null>(null);
 
   const [form, setForm] = useState({
     customerName: '',
     phone: '',
     shippingAddress: '',
     paymentMethod: 'COD',
+    couponCode: '',
   });
+  const [couponStatus, setCouponStatus] = useState<{ ok: boolean; msg: string; discountAmount: number } | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   // Load items — logged-in: server cart, guest: localStorage
   useEffect(() => {
@@ -85,7 +89,30 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     return sum + (i.discountPrice ?? i.price) * i.quantity;
   }, 0);
   const shippingFee = subtotal > 0 ? 60 : 0;
-  const total = subtotal + shippingFee;
+  const discount    = couponStatus?.ok ? couponStatus.discountAmount : 0;
+  const total       = subtotal + shippingFee - discount;
+
+  const applyCoupon = async () => {
+    if (!form.couponCode.trim()) return;
+    setApplyingCoupon(true);
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+      const res = await fetch(`${baseUrl}/api/coupons/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: form.couponCode.trim(), subtotal }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCouponStatus({ ok: true, msg: `${data.data.discountPct}% off applied!`, discountAmount: data.data.discountAmount });
+      } else {
+        setCouponStatus({ ok: false, msg: data.message ?? 'Invalid coupon.', discountAmount: 0 });
+      }
+    } catch {
+      setCouponStatus({ ok: false, msg: 'Failed to validate coupon.', discountAmount: 0 });
+    }
+    setApplyingCoupon(false);
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -103,6 +130,13 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       return;
     }
 
+    // Guest user এর name না থাকলে block
+    if (!session?.user && !form.customerName.trim()) {
+      setError('Please enter your full name.');
+      setLoading(false);
+      return;
+    }
+
     let res;
 
     if (session?.user) {
@@ -110,8 +144,9 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       res = await createOrderAction({
         shippingAddress: form.shippingAddress,
         phone: form.phone,
-        paymentMethod: form.paymentMethod,
-      });
+        paymentMethod: 'COD',
+        couponCode: form.couponCode || undefined,
+      } as any);
     } else {
       // Guest: localStorage items body te pathano
       const guestItems = getGuestCartForSync();
@@ -124,9 +159,10 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
         customerName: form.customerName,
         shippingAddress: form.shippingAddress,
         phone: form.phone,
-        paymentMethod: form.paymentMethod,
+        paymentMethod: 'COD',
+        couponCode: form.couponCode || undefined,
         items: guestItems,
-      });
+      } as any);
     }
 
     setLoading(false);
@@ -141,6 +177,10 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       clearGuestCart();
     }
 
+    setPlacedOrder({
+      id: (res.data as any)?.id ?? '',
+      totalPrice: (res.data as any)?.totalPrice ?? total,
+    });
     setSuccess(true);
   };
 
@@ -152,26 +192,91 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     );
   }
 
-  if (success) {
+  // Admin checkout করতে পারবে না
+  const isAdmin = (session?.user as any)?.role === 'admin';
+  if (isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center max-w-md w-full">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-5">
+          <p className="text-sm font-semibold text-gray-700 mb-2">Admin Account</p>
+          <p className="text-sm text-gray-500 mb-6">
+            Admin account দিয়ে purchase করা যাবে না। Customer account দিয়ে login করুন।
+          </p>
+          <Link href="/allproduct" className="text-sm font-medium text-emerald-600 hover:underline">
+            ← Browse Products
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (success) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center max-w-md w-full space-y-5">
+          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8 text-emerald-600" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Order Placed!</h2>
-          <p className="text-sm text-gray-500 mb-7">
-            Thank you for your order. We'll process it shortly.
-          </p>
+
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">Order Placed!</h2>
+            <p className="text-sm text-gray-500">
+              Thank you{form.customerName ? `, ${form.customerName}` : ''}! We'll process your order shortly.
+            </p>
+          </div>
+
+          {/* Order details */}
+          {placedOrder?.id && (
+            <div className="bg-gray-50 rounded-xl border border-gray-100 p-4 text-left space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Order ID</span>
+                <span className="font-mono font-semibold text-gray-900 text-xs">
+                  #{placedOrder.id.slice(-10).toUpperCase()}
+                </span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Total</span>
+                <span className="font-bold text-emerald-600">৳{placedOrder.totalPrice.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Payment</span>
+                <span className="text-gray-700">Cash on Delivery</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Contact</span>
+                <span className="text-gray-700">{form.phone}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Guest: sign-in nudge */}
+          {!session?.user && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 text-left">
+              <p className="font-semibold mb-1">Want to track this order?</p>
+              <p className="text-xs text-amber-700 mb-2">
+                Create an account or sign in to view your order history and get status updates.
+              </p>
+              <Link
+                href="/register"
+                className="text-xs font-semibold text-amber-900 underline mr-3"
+              >
+                Create Account
+              </Link>
+              <Link href="/signin" className="text-xs font-semibold text-amber-900 underline">
+                Sign In
+              </Link>
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-3">
-            {session?.user ? (
+            {session?.user && (
               <Link
                 href="/dashboard/user/orders"
                 className="flex-1 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 transition text-center"
               >
                 View Orders
               </Link>
-            ) : null}
+            )}
             <Link
               href="/allproduct"
               className="flex-1 py-2.5 bg-gray-100 text-gray-900 text-sm font-semibold rounded-xl hover:bg-gray-200 transition text-center"
@@ -276,34 +381,43 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                 Payment Method
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {['COD', 'ONLINE'].map((method) => (
-                  <label
-                    key={method}
-                    className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                      form.paymentMethod === method
-                        ? 'border-emerald-500 bg-emerald-50/60'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
+              {/* COD only — per client requirement */}
+              <div className="flex items-center gap-3 p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/60">
+                <div className="w-4 h-4 rounded-full border-2 border-emerald-500 flex items-center justify-center shrink-0">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Cash on Delivery</p>
+                  <p className="text-xs text-gray-400">Pay when you receive your order</p>
+                </div>
+              </div>
+
+              {/* Coupon code */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Coupon Code (optional)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    name="couponCode"
+                    value={form.couponCode}
+                    onChange={handleChange}
+                    placeholder="Enter coupon code"
+                    className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 uppercase transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCoupon}
+                    disabled={applyingCoupon || !form.couponCode.trim()}
+                    className="px-4 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl hover:bg-gray-800 disabled:opacity-50 transition-colors"
                   >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value={method}
-                      checked={form.paymentMethod === method}
-                      onChange={handleChange}
-                      className="accent-emerald-600"
-                    />
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">
-                        {method === 'COD' ? 'Cash on Delivery' : 'Online Payment'}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {method === 'COD' ? 'Pay when you receive' : 'bKash / Nagad / Card'}
-                      </p>
-                    </div>
-                  </label>
-                ))}
+                    {applyingCoupon ? 'Checking…' : 'Apply'}
+                  </button>
+                </div>
+                {couponStatus && (
+                  <p className={`mt-1.5 text-xs font-medium ${couponStatus.ok ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {couponStatus.msg}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -383,6 +497,12 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                   <span>Shipping</span>
                   <span className="font-semibold">৳{shippingFee}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-600">
+                    <span>Coupon Discount</span>
+                    <span className="font-semibold">-৳{discount.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-100 pt-2.5">
                   <span>Total</span>
                   <span className="text-emerald-600">৳{total.toLocaleString()}</span>

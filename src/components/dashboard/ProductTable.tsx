@@ -1,11 +1,12 @@
 "use client";
 
 import { Chip, Button, Table } from "@heroui/react";
-import { Plus, Package, Search, Edit3, Trash2, Eye } from "lucide-react";
+import { Plus, Package, Search, Edit3, Trash2, Eye, Star } from "lucide-react";
 import Link from "next/link";
 import { useState, useMemo } from "react";
 // আপনার পূর্বে ঘোষিত ProductData ইন্টারফেসটি ইমপোর্ট বা ব্যবহার করুন
-import type { ProductData } from "@/types"; // আপনার ফোল্ডার স্ট্রাকচার অনুযায়ী পাথ দিয়ে নিন
+import type { ProductData } from "@/types";
+import { updateProduct } from "@/lib/actions/product"; // আপনার ফোল্ডার স্ট্রাকচার অনুযায়ী পাথ দিয়ে নিন
 
 const columns = [
   { id: "name", name: "Product Info" },
@@ -21,10 +22,23 @@ interface ProductTableProps {
 
 export default function ProductTable({ initialProducts }: ProductTableProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [products, setProducts] = useState(initialProducts);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const handleFeatureToggle = async (product: ProductData) => {
+    if (!product.id) return;
+    setTogglingId(product.id);
+    const newVal = !(product as any).isFeatured;
+    await updateProduct(product.id, { isFeatured: newVal } as any);
+    setProducts((prev) =>
+      prev.map((p) => p.id === product.id ? { ...p, isFeatured: newVal } as any : p)
+    );
+    setTogglingId(null);
+  };
 
   // Search filter
   const filteredProducts = useMemo(() => {
-    return (initialProducts || []).filter((product) => {
+    return (products || []).filter((product) => {
       const query = searchQuery.toLowerCase();
       return (
         product.name.toLowerCase().includes(query) ||
@@ -176,6 +190,19 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                         {/* 5. Actions */}
                         <Table.Cell className="py-4 px-6">
                           <div className="flex items-center gap-2">
+                            {/* Featured toggle */}
+                            <button
+                              title={(product as any).isFeatured ? "Remove from Featured" : "Mark as Featured"}
+                              onClick={() => handleFeatureToggle(product)}
+                              disabled={togglingId === product.id}
+                              className={`p-1.5 rounded-lg transition-colors ${
+                                (product as any).isFeatured
+                                  ? "bg-amber-50 text-amber-500 hover:bg-amber-100"
+                                  : "hover:bg-gray-100 text-gray-400 hover:text-amber-500"
+                              }`}
+                            >
+                              <Star className={`w-4 h-4 ${(product as any).isFeatured ? "fill-amber-400" : ""}`} />
+                            </button>
                             <Link href={`/dashboard/admin/manage-product/${product.id}`}>
                               <button
                                 title="View"

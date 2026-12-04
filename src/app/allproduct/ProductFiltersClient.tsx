@@ -1,0 +1,151 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+
+const CATEGORIES = ['Smartphone', 'Laptop', 'Accessories', 'Smartwatch', 'Earbuds', 'Chargers'];
+const BRANDS     = ['Apple', 'Samsung', 'Xiaomi', 'OnePlus', 'Oppo', 'Vivo', 'Realme', 'Nokia'];
+const SORT_OPTIONS = [
+  { label: 'Newest',      value: 'newest' },
+  { label: 'Price: Low',  value: 'price_asc' },
+  { label: 'Price: High', value: 'price_desc' },
+];
+
+interface Props {
+  initialParams: Record<string, string | undefined>;
+}
+
+export default function ProductFiltersClient({ initialParams }: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [showFilters, setShowFilters] = useState(false);
+
+  const [search,   setSearch]   = useState(initialParams['search']   ?? '');
+  const [brand,    setBrand]    = useState(initialParams['brand']    ?? '');
+  const [category, setCategory] = useState(initialParams['category'] ?? '');
+  const [minPrice, setMinPrice] = useState(initialParams['minPrice'] ?? '');
+  const [maxPrice, setMaxPrice] = useState(initialParams['maxPrice'] ?? '');
+  const [inStock,  setInStock]  = useState(initialParams['inStock']  === 'true');
+  const [sortBy,   setSortBy]   = useState(initialParams['sortBy']   ?? 'newest');
+
+  const apply = (overrides: Record<string, string | boolean | undefined> = {}) => {
+    const vals = {
+      search, brand, category, minPrice, maxPrice,
+      inStock: inStock ? 'true' : undefined, sortBy,
+      ...overrides,
+    };
+    const params = new URLSearchParams();
+    Object.entries(vals).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
+    startTransition(() => { router.push(`/allproduct?${params.toString()}`); });
+  };
+
+  const reset = () => {
+    setSearch(''); setBrand(''); setCategory('');
+    setMinPrice(''); setMaxPrice(''); setInStock(false); setSortBy('newest');
+    startTransition(() => { router.push('/allproduct'); });
+  };
+
+  const hasActive = !!(search || brand || category || minPrice || maxPrice || inStock || sortBy !== 'newest');
+
+  return (
+    <div className="space-y-3">
+      {/* Search + sort row */}
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by name, brand, SKU…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && apply({ search: e.currentTarget.value })}
+            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+          />
+        </div>
+        <select
+          value={sortBy}
+          onChange={(e) => { setSortBy(e.target.value); apply({ sortBy: e.target.value }); }}
+          className="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+        >
+          {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <button
+          onClick={() => setShowFilters(!showFilters)}
+          className={`flex items-center gap-2 px-4 py-2.5 border rounded-xl text-sm font-medium transition-colors ${showFilters ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          Filters
+          {hasActive && <span className="w-2 h-2 rounded-full bg-emerald-500" />}
+        </button>
+        {hasActive && (
+          <button onClick={reset} className="flex items-center gap-1.5 px-3 py-2.5 text-sm text-rose-600 hover:bg-rose-50 rounded-xl transition-colors">
+            <X className="w-4 h-4" />Clear
+          </button>
+        )}
+        <button
+          onClick={() => apply()}
+          disabled={isPending}
+          className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+        >
+          {isPending ? 'Searching…' : 'Search'}
+        </button>
+      </div>
+
+      {/* Expanded filters */}
+      {showFilters && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase mb-1.5">Category</label>
+            <select
+              value={category}
+              onChange={(e) => { setCategory(e.target.value); apply({ category: e.target.value }); }}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="">All Categories</option>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase mb-1.5">Brand</label>
+            <select
+              value={brand}
+              onChange={(e) => { setBrand(e.target.value); apply({ brand: e.target.value }); }}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="">All Brands</option>
+              {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase mb-1.5">Price Range (৳)</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number" placeholder="Min" value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+              <span className="text-gray-400">–</span>
+              <input
+                type="number" placeholder="Max" value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+          </div>
+          <div className="flex items-end">
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={inStock}
+                onChange={(e) => { setInStock(e.target.checked); apply({ inStock: e.target.checked ? 'true' : undefined }); }}
+                className="w-4 h-4 accent-emerald-600 rounded"
+              />
+              <span className="text-sm font-medium text-gray-700">In Stock Only</span>
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

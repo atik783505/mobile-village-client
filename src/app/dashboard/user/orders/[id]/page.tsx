@@ -15,14 +15,14 @@ const statusColor: Record<string, string> = {
 };
 
 const timeline = [
-  { key: 'PENDING', label: 'Order Placed', desc: 'Your order has been received.' },
-  { key: 'CONFIRMED', label: 'Confirmed', desc: 'Order confirmed and being prepared.' },
-  { key: 'PROCESSING', label: 'Processing', desc: 'Your order is being packed.' },
-  { key: 'SHIPPED', label: 'Shipped', desc: 'Your order is on the way.' },
-  { key: 'DELIVERED', label: 'Delivered', desc: 'Order delivered successfully.' },
+  { key: 'PENDING',   label: 'Order Placed', desc: 'Your order has been received.' },
+  { key: 'CONFIRMED', label: 'Confirmed',    desc: 'Order confirmed and being prepared.' },
+  { key: 'PACKED',    label: 'Packed',       desc: 'Your order has been packed.' },
+  { key: 'SHIPPED',   label: 'Shipped',      desc: 'Your order is on the way.' },
+  { key: 'DELIVERED', label: 'Delivered',    desc: 'Order delivered successfully.' },
 ];
 
-const statusOrder = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+const statusOrder = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED'];
 
 export default async function OrderDetailPage({
   params,

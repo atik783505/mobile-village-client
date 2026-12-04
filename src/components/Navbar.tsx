@@ -81,10 +81,10 @@ export default function Navbar() {
             />
           </div>
 
-          <Link href="/allcart" className="relative p-2.5 text-gray-700 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50/50 rounded-xl transition-all">
+          <a href="/allcart" className="relative p-2.5 text-gray-700 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50/50 rounded-xl transition-all">
             <ShoppingBag className="w-5 h-5" />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white"></span>
-          </Link>
+          </a>
 
           {user ? (
             <Dropdown>
@@ -146,7 +146,7 @@ export default function Navbar() {
                   <Dropdown.Item 
                     id="profile" 
                     textValue="Profile"
-                    onClick={() => router.push('/account')}
+                    onClick={() => router.push('/dashboard/user')}
                     className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100/70 cursor-pointer transition-colors"
                   >
                     <span className="flex items-center gap-2.5">
@@ -198,9 +198,9 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3 lg:hidden">
-          <Link href="/cart" className="relative p-2 text-gray-700">
+          <a href="/allcart" className="relative p-2 text-gray-700">
             <ShoppingBag className="w-5 h-5" />
-          </Link>
+          </a>
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="p-2 text-gray-700 hover:text-black rounded-lg hover:bg-gray-100 transition-colors"
@@ -223,7 +223,7 @@ export default function Navbar() {
             />
           </div>
           <div className="flex flex-col space-y-3 font-medium text-gray-700">
-            <Link href="/shop" className="hover:text-emerald-600 transition-colors">Shop</Link>
+            <Link href="/allproduct" className="hover:text-emerald-600 transition-colors">Shop</Link>
             <Link href="/categories" className="hover:text-emerald-600 transition-colors">Categories</Link>
             <Link href="/quick-links" className="hover:text-emerald-600 transition-colors">Quick Links</Link>
             

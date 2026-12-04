@@ -8,7 +8,8 @@ export const getCartAction = async (): Promise<ActionResponse> => {
         const res = await serverFetch('/api/cart');
         return { success: true, data: res.data };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Something went wrong';
-        return { success: false, message: errorMessage };
+        // Guest user hole auth error — return success: false instead of throwing
+        console.log('[getCartAction] Error (guest expected):', error instanceof Error ? error.message : error);
+        return { success: false, message: 'No server cart', data: null };
     }
 }

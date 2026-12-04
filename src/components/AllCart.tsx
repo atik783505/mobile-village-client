@@ -186,14 +186,18 @@ export default function CartView({ serverCart }: CartViewProps) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="text-3xl font-extrabold text-gray-900 mb-8">Shopping Cart</h1>
+      <h1 className="text-3xl font-extrabold text-gray-900 mb-2">Shopping Cart</h1>
+      <p className="text-sm text-gray-500 mb-8">{items.length} item{items.length !== 1 ? 's' : ''} in your cart</p>
 
       {!session?.user && (
-        <div className="mb-6 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800 flex items-center justify-between gap-4">
-          <span>Sign in to save your cart and checkout.</span>
-          <Link href="/signin?callbackUrl=/allcart" className="font-semibold underline whitespace-nowrap">
-            Sign In
-          </Link>
+        <div className="mb-6 px-4 py-3 bg-blue-50 border border-blue-200 rounded-xl text-sm text-blue-800 flex items-start gap-3">
+          <span className="text-base">ℹ️</span>
+          <div>
+            <p className="font-semibold mb-1">Shopping as a guest</p>
+            <p className="text-xs text-blue-700">
+              You can checkout without an account. Want to track your order? <Link href="/signin?callbackUrl=/allcart" className="font-semibold underline">Sign in here</Link>.
+            </p>
+          </div>
         </div>
       )}
 
@@ -283,7 +287,11 @@ export default function CartView({ serverCart }: CartViewProps) {
             </div>
           </div>
 
-          {session?.user ? (
+          {session?.user && (session.user as any).role === 'admin' ? (
+            <div className="text-center text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+              Admin account দিয়ে checkout করা যাবে না।
+            </div>
+          ) : session?.user ? (
             <Link
               href="/checkout"
               className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition duration-200"
@@ -292,13 +300,21 @@ export default function CartView({ serverCart }: CartViewProps) {
               <ArrowRight className="w-5 h-5" />
             </Link>
           ) : (
-            <Link
-              href="/signin?callbackUrl=/allcart"
-              className="w-full flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition duration-200"
-            >
-              Sign In to Checkout
-              <ArrowRight className="w-5 h-5" />
-            </Link>
+            <>
+              <Link
+                href="/checkout"
+                className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition duration-200"
+              >
+                Continue as Guest
+                <ArrowRight className="w-5 h-5" />
+              </Link>
+              <Link
+                href="/signin?callbackUrl=/allcart"
+                className="w-full flex items-center justify-center text-sm font-medium text-gray-600 hover:text-emerald-600 transition-colors"
+              >
+                or Sign In to save your cart
+              </Link>
+            </>
           )}
         </div>
       </div>

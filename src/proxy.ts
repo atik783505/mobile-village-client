@@ -4,8 +4,6 @@ import { NextRequest, NextResponse } from "next/server";
 const authRequiredRoutes = [
   "/dashboard",
   "/account",
-  "/checkout",
-  "/allcart",
 ];
 
 // Admin role ছাড়া access করা যাবে না

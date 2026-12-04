@@ -26,6 +26,10 @@ export const auth = betterAuth({
       },
     },
   },
+  // Allow guest access to cart and checkout
+  advanced: {
+    disableCSRFCheck: false,
+  },
 });
 
 export type Session = typeof auth.$Infer.Session;

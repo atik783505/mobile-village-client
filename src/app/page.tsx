@@ -8,27 +8,33 @@ import { NewsletterSection } from "@/components/Newsletter";
 
 export default function Home() {
   return (
-    <main className="flex flex-col bg-gray-50/40">
-      {/* ১. Hero */}
+    <div className="bg-white">
+      {/* Hero — full bleed white section */}
       <Hero />
 
-      {/* ২. Trust & Guarantee strip */}
-      <TrustStrip />
+      {/* Trust strip */}
+      <div className="bg-gray-50/60 border-y border-gray-100">
+        <TrustStrip />
+      </div>
 
-      {/* ৩. Shop by Category */}
+      {/* Categories */}
       <CategoryStrip />
 
-      {/* ৪. Featured Products — real data from server */}
-      <FeaturedProducts />
+      {/* Featured Products */}
+      <div className="bg-gray-50/40">
+        <FeaturedProducts />
+      </div>
 
-      {/* ৫. Flash Sale — static demo deals */}
+      {/* Flash Sale */}
       <FlashSaleSection />
 
-      {/* ৬. Customer Reviews */}
-      <TestimonialsSection />
+      {/* Testimonials */}
+      <div className="bg-gray-50/40 border-y border-gray-100">
+        <TestimonialsSection />
+      </div>
 
-      {/* ৭. Newsletter */}
+      {/* Newsletter */}
       <NewsletterSection />
-    </main>
+    </div>
   );
 }

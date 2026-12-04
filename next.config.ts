@@ -17,16 +17,9 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**", 
-      },
-      {
-        protocol: "http",
-        hostname: "**", 
-      },
-    ],
+    // ImgBB and other external images — disable Next.js optimization
+    // so it doesn't proxy/timeout on slow external hosts
+    unoptimized: true,
   },
 };
 

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { serverFetch, serverMutation } from '../core/server';
+import { serverFetch, serverMutation, guestMutation } from '../core/server';
 import { ActionResponse, CreateOrderPayload, Order } from '@/types';
 
 // Logged-in user — DB cart থেকে order
@@ -19,27 +19,13 @@ export const createOrderAction = async (
   }
 };
 
-// Guest user — localStorage items body তে পাঠাই
+// Guest user — localStorage items body তে পাঠাই, auth লাগে না
 export const createGuestOrderAction = async (
   payload: CreateOrderPayload & { items: { productId: string; quantity: number }[] }
 ): Promise<ActionResponse<Order>> => {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-    if (!baseUrl) throw new Error('NEXT_PUBLIC_BASE_URL is not defined');
-
-    const res = await fetch(`${baseUrl}/api/orders/guest`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const err = await res.json();
-      return { success: false, message: err.message ?? 'Order failed.' };
-    }
-
-    const data = await res.json();
-    return { success: true, data: data.data, message: data.message };
+    const res = await guestMutation('/api/orders/guest', payload, 'POST');
+    return { success: true, data: res.data, message: res.message };
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Something went wrong';
     return { success: false, message: msg };
