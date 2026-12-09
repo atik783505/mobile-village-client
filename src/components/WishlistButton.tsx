@@ -67,7 +67,7 @@ export default function WishlistButton({
         }`}>
         {state === 'adding' ? <Loader2 className={`${iconCls} animate-spin`} />
           : state === 'added' ? <Check className={iconCls} />
-          : <Heart className={iconCls} fill={state === 'added' ? 'currentColor' : 'none'} />}
+          : <Heart className={iconCls} />}
       </button>
     );
   }
