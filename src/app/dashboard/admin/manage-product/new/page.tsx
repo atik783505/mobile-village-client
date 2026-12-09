@@ -51,8 +51,8 @@ export default function AddProductPage() {
       if (!res.success) throw new Error(res.message || "AI description failed");
       setFormData((prev) => ({
         ...prev,
-        shortDescription: res.data.shortDescription,
-        fullDescription: res.data.fullDescription,
+        shortDescription: (res.data as { shortDescription: string }).shortDescription,
+        fullDescription: (res.data as { fullDescription: string }).fullDescription,
       }));
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "AI description failed");
