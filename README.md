@@ -29,3 +29,7 @@ Run: `npm install && npm run dev` (needs .env — see .env.example).
 - Product delete archives products with orders (order history intact, restore from admin list), friendly errors, no raw Prisma errors.
 - Admin order fulfilment next-step buttons matching server transitions.
 - Admin repairs/trade-ins pages, customer my repairs/trade-ins, checkout guest-cart sync + BD phone validation, dynamic categories/brands, honest copy, home single-fetch + lazy images + search debounce.
+
+## v1.6.0 (2026-12-09)
+- AI shop assistant: floating chat (Bangla/Banglish/English), suggested questions, real product cards in chat with View/Add to Cart (guest cart works, admin sees no cart button), typing indicator and honest error fallback. Answers come from the server AI endpoint grounded in the real product database (Groq primary, Gemini fallback, rule-based fallback).
+- Admin: "AI diye description lekho" button on Add Product fills short/full description from name/brand/category/specs.

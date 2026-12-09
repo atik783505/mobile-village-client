@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ProductData } from "@/types";
 import { createProduct } from "@/lib/actions/product";
+import { generateAiDescription } from "@/lib/actions/ai";
 import { friendlyError } from "@/lib/friendly-error";
 import { getCategories } from "@/lib/api/product";
 import { validateImageFile, IMAGE_ACCEPT_ATTR } from "@/lib/image-upload";
@@ -35,6 +36,28 @@ export default function AddProductPage() {
     saleEndsAt: null,
   });
   const [categories, setCategories] = useState<string[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const fillAiDescription = async () => {
+    if (!formData.name?.trim()) { setErrorMsg("Age product er naam din, tarpor AI description banabe."); return; }
+    setAiBusy(true); setErrorMsg(null);
+    try {
+      const res = await generateAiDescription({
+        name: formData.name,
+        brand: formData.brand || "",
+        category: formData.category || "",
+        specifications: specs.filter((x) => x.key.trim()).map((x) => `${x.key}: ${x.value}`).join(", "),
+      });
+      if (!res.success) throw new Error(res.message || "AI description failed");
+      setFormData((prev) => ({
+        ...prev,
+        shortDescription: res.data.shortDescription,
+        fullDescription: res.data.fullDescription,
+      }));
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "AI description failed");
+    } finally { setAiBusy(false); }
+  };
 
   useEffect(() => {
     getCategories()
@@ -258,6 +281,11 @@ export default function AddProductPage() {
                   <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
                     Short Description
                   </label>
+                  <button type="button" onClick={fillAiDescription} disabled={aiBusy}
+                    className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+                    {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {aiBusy ? "AI likhche…" : "✨ AI diye description lekho"}
+                  </button>
                   <input
                     type="text"
                     name="shortDescription"
