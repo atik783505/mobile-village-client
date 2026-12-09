@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { serverMutation } from "../core/server";
-import { ActionResponse, ProductData } from "@/types";
+import { ActionResponse, ProductData, ReviewData } from "@/types";
 
 export const createProduct = async (productData: ProductData): Promise<ActionResponse> => {
     try {
@@ -32,6 +32,19 @@ export const deleteProduct = async (id: string): Promise<ActionResponse> => {
         const res = await serverMutation(`/api/products/${id}`, undefined, 'DELETE');
         revalidatePath('/dashboard/admin/manage-product');
         return { success: true, message: res.message ?? 'Product deleted successfully.' };
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Something went wrong';
+        return { success: false, message: errorMessage };
+    }
+};
+
+export const addReviewAction = async (
+    productId: string, rating: number, comment?: string
+): Promise<ActionResponse<ReviewData>> => {
+    try {
+        const res = await serverMutation(`/api/products/${productId}/reviews`, { rating, comment }, 'POST');
+        revalidatePath(`/allproduct/${productId}`);
+        return { success: true, data: res.data, message: res.message };
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Something went wrong';
         return { success: false, message: errorMessage };

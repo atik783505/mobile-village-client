@@ -11,7 +11,7 @@ export default function Hero() {
           <div className="space-y-7">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs font-semibold text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Bangladesh&apos;s Trusted Mobile Shop
+              Mobile Village — your mobile shop
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-extrabold tracking-tight text-gray-900 leading-[1.1]">
@@ -21,7 +21,7 @@ export default function Hero() {
             </h1>
 
             <p className="text-base sm:text-lg text-gray-500 leading-relaxed max-w-md">
-              Shop original smartphones, earbuds, chargers and more. 100% authentic products with warranty support and Cash on Delivery.
+              Browse smartphones and accessories, book a repair, or exchange your old phone. Pay Cash on Delivery when your order reaches you.
             </p>
 
             <div className="flex flex-wrap gap-3">
@@ -44,7 +44,7 @@ export default function Hero() {
             {/* Quick trust badges */}
             <div className="flex flex-wrap gap-4 pt-2">
               {[
-                '✓ 100% Authentic',
+                '✓ Clear prices',
                 '✓ Cash on Delivery',
                 '✓ Warranty Support',
               ].map((t) => (
@@ -56,11 +56,15 @@ export default function Hero() {
           {/* Right */}
           <div className="relative">
             <div className="relative h-[360px] sm:h-[440px] rounded-3xl overflow-hidden bg-gradient-to-br from-emerald-50 to-gray-100 shadow-xl">
-              <img
-                src="https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&q=80&w=1000"
-                alt="Mobile phones collection"
-                className="w-full h-full object-cover object-center"
-              />
+              <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                <div className="w-36 sm:w-44 h-72 sm:h-80 rounded-[2rem] bg-gray-900 p-2 shadow-2xl rotate-[-4deg]">
+                  <div className="w-full h-full rounded-[1.6rem] bg-gradient-to-br from-emerald-400 via-teal-500 to-gray-900 flex flex-col items-center justify-center text-white gap-2 px-4 text-center">
+                    <span className="text-2xl font-extrabold">Mobile Village</span>
+                    <span className="text-xs opacity-90">Phones · Repair · Exchange</span>
+                    <span className="mt-3 px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">Cash on Delivery</span>
+                  </div>
+                </div>
+              </div>
               {/* overlay */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
             </div>

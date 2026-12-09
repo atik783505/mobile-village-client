@@ -4,26 +4,27 @@ import { headers } from "next/headers";
 // Server-side only — NEXT_PUBLIC_ ছাড়া, শুধু server action এ কাজ করে
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
-async function getUserId(): Promise<string | null> {
+async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
-    return session?.user?.id ?? null;
+    const userId = (session as any)?.user?.id as string | undefined;
+    const token = (session as any)?.session?.token as string | undefined;
+    return {
+      "Content-Type": "application/json",
+      ...(userId ? { "x-user-id": userId } : {}),
+      ...(token ? { "x-session-token": token } : {}),
+    };
   } catch {
-    return null;
+    return { "Content-Type": "application/json" };
   }
 }
 
-// Authenticated request — x-user-id header সহ
+// Authenticated request — x-user-id + x-session-token header সহ
 export const serverFetch = async (path: string) => {
   if (!baseUrl) throw new Error("NEXT_PUBLIC_BASE_URL is not defined");
 
-  const userId = await getUserId();
-
   const res = await fetch(`${baseUrl}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(userId && { "x-user-id": userId }),
-    },
+    headers: await getAuthHeaders(),
     cache: "no-store",
   });
 
@@ -36,7 +37,7 @@ export const serverFetch = async (path: string) => {
   return res.json();
 };
 
-// Authenticated mutation — x-user-id header সহ
+// Authenticated mutation — x-user-id + x-session-token header সহ
 export const serverMutation = async (
   path: string,
   data?: object,
@@ -44,14 +45,9 @@ export const serverMutation = async (
 ) => {
   if (!baseUrl) throw new Error("NEXT_PUBLIC_BASE_URL is not defined");
 
-  const userId = await getUserId();
-
   const res = await fetch(`${baseUrl}${path}`, {
     method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(userId && { "x-user-id": userId }),
-    },
+    headers: await getAuthHeaders(),
     body: data !== undefined ? JSON.stringify(data) : undefined,
   });
 

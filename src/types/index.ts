@@ -25,6 +25,7 @@ export interface ReviewData {
     comment?: string | null;
     createdAt: string;
     user: { id: string; name: string; image?: string | null };
+    verifiedPurchase?: boolean;
 }
 
 export interface AddToCartButtonProps {
@@ -68,6 +69,8 @@ export interface CreateOrderPayload {
     customerName?: string;
     phone: string;
     paymentMethod?: string;
+    couponCode?: string;
+    deliveryArea?: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
 }
 
 export interface OrderItem {

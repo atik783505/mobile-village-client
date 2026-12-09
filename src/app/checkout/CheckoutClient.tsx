@@ -41,6 +41,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     shippingAddress: '',
     paymentMethod: 'COD',
     couponCode: '',
+    deliveryArea: 'INSIDE_DHAKA',
   });
   const [couponStatus, setCouponStatus] = useState<{ ok: boolean; msg: string; discountAmount: number } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
@@ -88,7 +89,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
   const subtotal = items.reduce((sum, i) => {
     return sum + (i.discountPrice ?? i.price) * i.quantity;
   }, 0);
-  const shippingFee = subtotal > 0 ? 60 : 0;
+  const shippingFee = subtotal > 0 ? (form.deliveryArea === 'OUTSIDE_DHAKA' ? 120 : 60) : 0;
   const discount    = couponStatus?.ok ? couponStatus.discountAmount : 0;
   const total       = subtotal + shippingFee - discount;
 
@@ -146,6 +147,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
         phone: form.phone,
         paymentMethod: 'COD',
         couponCode: form.couponCode || undefined,
+        deliveryArea: form.deliveryArea as 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA',
       } as any);
     } else {
       // Guest: localStorage items body te pathano
@@ -161,6 +163,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
         phone: form.phone,
         paymentMethod: 'COD',
         couponCode: form.couponCode || undefined,
+        deliveryArea: form.deliveryArea as 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA',
         items: guestItems,
       } as any);
     }
@@ -372,6 +375,13 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all resize-none"
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Delivery Area</label>
+                <select name="deliveryArea" value={form.deliveryArea} onChange={handleChange} aria-label="Delivery area" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                  <option value="INSIDE_DHAKA">Inside Dhaka — ৳60</option>
+                  <option value="OUTSIDE_DHAKA">Outside Dhaka — ৳120</option>
+                </select>
+              </div>
             </div>
 
             {/* Payment */}
@@ -494,7 +504,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                   <span className="font-semibold">৳{subtotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
-                  <span>Shipping</span>
+                  <span>Delivery ({form.deliveryArea === 'OUTSIDE_DHAKA' ? 'Outside Dhaka' : 'Inside Dhaka'})</span>
                   <span className="font-semibold">৳{shippingFee}</span>
                 </div>
                 {discount > 0 && (

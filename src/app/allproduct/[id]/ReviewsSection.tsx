@@ -5,6 +5,7 @@ import { useSession } from '@/lib/auth-client';
 import { Star } from 'lucide-react';
 import type { ReviewData } from '@/types';
 import Spinner from '@/components/ui/Spinner';
+import { addReviewAction } from '@/lib/actions/product';
 
 function Stars({ rating, interactive = false, onRate }: { rating: number; interactive?: boolean; onRate?: (n: number) => void }) {
   return (
@@ -45,22 +46,12 @@ export default function ReviewsSection({
     setLoading(true); setError('');
 
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-      const res = await fetch(`${baseUrl}/api/products/${productId}/reviews`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-id': user.id,
-        },
-        body: JSON.stringify({ rating, comment }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.message ?? 'Failed.'); }
+      const res = await addReviewAction(productId, rating, comment || undefined);
+      if (!res.success || !res.data) { setError(res.message ?? 'Failed.'); }
       else {
-        // Upsert in local list
         setList((prev) => {
           const idx = prev.findIndex((r) => r.user.id === user.id);
-          const updated = { ...data.data, user: { id: user.id, name: user.name, image: user.image } };
+          const updated = { ...res.data!, user: { id: user.id, name: user.name, image: user.image } };
           return idx >= 0 ? prev.map((r, i) => i === idx ? updated : r) : [updated, ...prev];
         });
         setRating(0); setComment('');
@@ -98,7 +89,7 @@ export default function ReviewsSection({
           </div>
           <textarea
             rows={3}
-            placeholder="Share your experience (optional)"
+            placeholder="Share your experience (only customers with a delivered order can review)"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -127,7 +118,9 @@ export default function ReviewsSection({
                     {review.user.name?.slice(0, 2).toUpperCase()}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-gray-900">{review.user.name}</p>
+                    <p className="text-sm font-semibold text-gray-900">{review.user.name}
+                      {review.verifiedPurchase && <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold align-middle">Verified Purchase</span>}
+                    </p>
                     <Stars rating={review.rating} />
                   </div>
                 </div>

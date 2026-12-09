@@ -76,12 +76,12 @@ export default function Navbar() {
             </span>
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="Search products..." aria-label="Search products"
               className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
             />
           </div>
 
-          <a href="/allcart" className="relative p-2.5 text-gray-700 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50/50 rounded-xl transition-all">
+          <a href="/allcart" aria-label="Cart" className="relative p-2.5 text-gray-700 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50/50 rounded-xl transition-all">
             <ShoppingBag className="w-5 h-5" />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white"></span>
           </a>
@@ -202,7 +202,7 @@ export default function Navbar() {
             <ShoppingBag className="w-5 h-5" />
           </a>
           <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu" aria-expanded={isMobileMenuOpen}
             className="p-2 text-gray-700 hover:text-black rounded-lg hover:bg-gray-100 transition-colors"
           >
             {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -218,7 +218,7 @@ export default function Navbar() {
             </span>
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="Search products..." aria-label="Search products"
               className="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>

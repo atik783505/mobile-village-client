@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Smartphone, Mail, Phone, MapPin, ArrowUpRight } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 
 const footerLinks = {
   shop: [
@@ -40,41 +40,10 @@ export default function Footer() {
             </Link>
 
             <p className="text-sm leading-relaxed text-gray-400 max-w-xs">
-              Bangladesh's trusted destination for original smartphones, accessories, repair services and trade-ins. 100% authentic, always.
+              A single mobile phone shop in Bangladesh — smartphones, accessories, repair services and trade-ins, with Cash on Delivery.
             </p>
 
-            <div className="space-y-2.5 text-sm">
-              <a href="tel:+8801700000000" className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors">
-                <Phone className="w-4 h-4 text-emerald-500 shrink-0" />
-                +880 1700-000000
-              </a>
-              <a href="mailto:support@mobilevillage.com" className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors">
-                <Mail className="w-4 h-4 text-emerald-500 shrink-0" />
-                support@mobilevillage.com
-              </a>
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                <span className="text-gray-400">123 Shop Road, Dhaka 1200, Bangladesh</span>
-              </div>
-            </div>
-
-            {/* Social */}
-            <div className="flex gap-3 pt-1">
-              {[
-                { label: 'Facebook', href: '#', text: 'fb' },
-                { label: 'YouTube', href: '#', text: 'yt' },
-                { label: 'WhatsApp', href: '#', text: 'wa' },
-              ].map((s) => (
-                <a
-                  key={s.label}
-                  href={s.href}
-                  aria-label={s.label}
-                  className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-emerald-600 flex items-center justify-center text-xs font-bold text-gray-400 hover:text-white transition-colors"
-                >
-                  {s.text.toUpperCase()}
-                </a>
-              ))}
-            </div>
+            <p className="text-sm text-gray-400">Shop address and phone will be added by the shop owner.</p>
           </div>
 
           {/* Shop */}
@@ -135,6 +104,7 @@ export default function Footer() {
             <Link href="/privacy" className="hover:text-gray-300 transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-gray-300 transition-colors">Terms of Service</Link>
             <Link href="/about" className="hover:text-gray-300 transition-colors">About Us</Link>
+            <Link href="/returns" className="hover:text-gray-300 transition-colors">Return Policy</Link>
           </div>
         </div>
       </div>
