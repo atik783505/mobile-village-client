@@ -54,3 +54,14 @@ export const getProduct = async (id: string) => {
     throw error;
   }
 };
+
+export interface CategoryData { name: string; count: number; image: string | null }
+
+export const getCategories = async (): Promise<CategoryData[]> => {
+  try {
+    const res = await serverFetch('/api/categories');
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+};

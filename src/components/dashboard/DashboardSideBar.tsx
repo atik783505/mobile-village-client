@@ -30,6 +30,7 @@ const Logo = ({ onClick }: { onClick?: () => void }) => (
 const navLinkMap = {
   user: [
     { name: "Overview / Account", href: "/dashboard/user", icon: LuUser },
+    { name: "My Profile", href: "/dashboard/user/profile", icon: LuSettings },
     { name: "Order History", href: "/dashboard/user/orders", icon: LuShoppingBag },
     { name: "Wishlist & Reviews", href: "/dashboard/user/wishlist", icon: LuHeart },
   ],
