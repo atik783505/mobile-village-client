@@ -103,10 +103,16 @@ export default function Navbar() {
     };
     refresh();
     const onChange = () => { if (!user) setCartCount(getGuestCartCount()); else refresh(); };
+    const onOptimistic = (e: Event) => {
+      const delta = (e as CustomEvent<{ delta?: number }>).detail?.delta ?? 0;
+      if (delta) setCartCount((c) => Math.max(0, c + delta));
+    };
+    window.addEventListener('mv-cart-optimistic', onOptimistic);
     window.addEventListener('mv-cart-changed', onChange);
     window.addEventListener('focus', onChange);
     return () => {
       cancelled = true;
+      window.removeEventListener('mv-cart-optimistic', onOptimistic);
       window.removeEventListener('mv-cart-changed', onChange);
       window.removeEventListener('focus', onChange);
     };

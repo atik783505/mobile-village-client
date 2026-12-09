@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Bot, X, Send, Loader2, ShoppingCart, Check } from 'lucide-react';
 import { useSession } from '@/lib/auth-client';
 import { addToCartAction } from '@/lib/actions/cart';
-import { addToGuestCart } from '@/lib/guest-cart';
+import { addToGuestCart, notifyCartOptimistic } from '@/lib/guest-cart';
+import toast from 'react-hot-toast';
 
 interface AiProduct {
   id: string;
@@ -38,7 +39,7 @@ export default function AiAssistant() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [addedId, setAddedId] = useState<string | null>(null);
+  const [cartState, setCartState] = useState<Record<string, 'adding' | 'added'>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
@@ -89,7 +90,12 @@ export default function AiAssistant() {
   };
 
   const addToCart = async (p: AiProduct) => {
-    if (isAdmin || p.stock <= 0) return;
+    if (isAdmin || p.stock <= 0 || cartState[p.id]) return;
+    // Instant optimistic feedback — user sees it the moment they tap,
+    // while the server call runs in the background.
+    setCartState((s) => ({ ...s, [p.id]: 'adding' }));
+    toast.success('Cart-e add hoyeche ✓', { id: `cart-${p.id}` });
+    if (session?.user) notifyCartOptimistic(1);
     try {
       if (!session?.user) {
         addToGuestCart(p.id, 1, {
@@ -99,11 +105,14 @@ export default function AiAssistant() {
       } else {
         const res = await addToCartAction(p.id, 1);
         if (!res.success) throw new Error(res.message || 'Failed');
+        window.dispatchEvent(new Event('mv-cart-changed'));
       }
-      setAddedId(p.id);
-      setTimeout(() => setAddedId(null), 1600);
+      setCartState((s) => ({ ...s, [p.id]: 'added' }));
+      setTimeout(() => setCartState((s) => { const n = { ...s }; delete n[p.id]; return n; }), 2000);
     } catch {
-      alert('Could not add to cart. Please try again.');
+      if (session?.user) notifyCartOptimistic(-1);
+      setCartState((s) => { const n = { ...s }; delete n[p.id]; return n; });
+      toast.error('Cart-e add kora jayni. Abar try korun.', { id: `cart-${p.id}` });
     }
   };
 
@@ -123,7 +132,7 @@ export default function AiAssistant() {
       {open && (
         <section
           aria-label="AI shop assistant chat"
-          className="fixed bottom-0 right-0 z-50 flex h-[min(600px,92dvh)] w-full flex-col bg-white shadow-2xl sm:bottom-5 sm:right-5 sm:w-[380px] sm:rounded-3xl sm:border sm:border-slate-200"
+          className="fixed bottom-0 right-0 z-50 flex h-[min(600px,92dvh)] w-full max-w-[100vw] flex-col overflow-x-hidden bg-white shadow-2xl sm:bottom-5 sm:right-5 sm:w-[380px] sm:max-w-[calc(100vw-2.5rem)] sm:rounded-3xl sm:border sm:border-slate-200"
         >
           <header className="flex items-center justify-between rounded-t-3xl bg-emerald-600 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
@@ -139,12 +148,12 @@ export default function AiAssistant() {
             </button>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-3 py-3">
+          <div ref={scrollRef} className="min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-slate-50 px-3 py-3">
             {messages.map((m, i) => (
-              <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                <div className={`max-w-[88%] ${m.role === 'user' ? '' : 'w-full'}`}>
+              <div key={i} className={`flex min-w-0 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`min-w-0 ${m.role === 'user' ? 'max-w-[85%]' : 'w-full max-w-full'}`}>
                   <div
-                    className={`whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       m.role === 'user'
                         ? 'rounded-br-md bg-emerald-600 text-white'
                         : 'rounded-bl-md border border-slate-200 bg-white text-slate-800'
@@ -158,7 +167,7 @@ export default function AiAssistant() {
                         const price = p.discountPrice ?? p.price;
                         const out = p.stock <= 0 && !p.isPreorder;
                         return (
-                          <article key={p.id} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
+                          <article key={p.id} className="flex min-w-0 max-w-full gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
                             {p.image ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={p.image} alt={p.name} loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
@@ -167,13 +176,13 @@ export default function AiAssistant() {
                             )}
                             <div className="min-w-0 flex-1">
                               <Link href={`/allproduct/${p.id}`} onClick={() => setOpen(false)}
-                                className="line-clamp-2 text-[13px] font-bold leading-snug text-slate-900 hover:text-emerald-700">
+                                className="line-clamp-2 break-words [overflow-wrap:anywhere] text-[13px] font-bold leading-snug text-slate-900 hover:text-emerald-700">
                                 {p.name}
                               </Link>
                               <p className="mt-0.5 text-[11px] text-slate-500">
                                 {out ? 'Out of stock' : p.stock > 0 ? `In stock (${p.stock})` : 'Pre-order'}
                               </p>
-                              <div className="mt-1 flex items-center justify-between gap-2">
+                              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                                 <span className="text-sm font-extrabold text-slate-900">
                                   ৳{Number(price).toLocaleString()}
                                   {p.discountPrice && (
@@ -183,11 +192,11 @@ export default function AiAssistant() {
                                   )}
                                 </span>
                                 {!isAdmin && (
-                                  <button type="button" onClick={() => addToCart(p)} disabled={out}
-                                    aria-label={`Add ${p.name} to cart`}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
-                                    {addedId === p.id ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-                                    {addedId === p.id ? 'Added' : 'Add to Cart'}
+                                  <button type="button" onClick={() => addToCart(p)} disabled={out || !!cartState[p.id]}
+                                    aria-label={`Add ${p.name} to cart`} aria-live="polite"
+                                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white transition disabled:cursor-not-allowed ${cartState[p.id] === 'added' ? 'bg-emerald-700' : 'bg-emerald-600 hover:bg-emerald-700'} ${out ? 'disabled:bg-slate-300' : ''}`}>
+                                    {cartState[p.id] === 'adding' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : cartState[p.id] === 'added' ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+                                    {cartState[p.id] === 'adding' ? 'Adding…' : cartState[p.id] === 'added' ? 'Added ✓' : 'Add to Cart'}
                                   </button>
                                 )}
                               </div>

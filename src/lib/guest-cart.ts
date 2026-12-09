@@ -27,6 +27,14 @@ function notifyCartChanged(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('mv-cart-changed'));
 }
 
+/** Instant cart-badge feedback before the server responds (optimistic UI).
+ *  Navbar adds `delta` immediately; send the opposite delta to revert on failure. */
+export function notifyCartOptimistic(delta: number): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mv-cart-optimistic', { detail: { delta } }));
+  }
+}
+
 export function addToGuestCart(
   productId: string,
   quantity: number,

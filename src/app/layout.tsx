@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AiAssistant from "@/components/AiAssistant";
+import { Toaster } from "react-hot-toast";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1">{children}</main>
         <Footer />
         <AiAssistant />
+        <Toaster position="bottom-center" toastOptions={{ duration: 2200, style: { fontSize: "14px", fontWeight: 600 } }} />
       </body>
     </html>
   );

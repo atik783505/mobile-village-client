@@ -6,7 +6,9 @@ import { addToCartAction } from '@/lib/actions/cart';
 import { addToWishlistAction } from '@/lib/actions/wishlist';
 import { AddToCartButtonProps } from '@/types';
 import { useSession } from '@/lib/auth-client';
-import { addToGuestCart } from '@/lib/guest-cart';
+import { addToGuestCart, notifyCartOptimistic } from '@/lib/guest-cart';
+import toast from 'react-hot-toast';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { ADMIN_NOTICE } from '@/lib/role-client';
 import { friendlyError } from '@/lib/friendly-error';
@@ -23,6 +25,7 @@ export default function AddToCartButton({
 }: AddToCartButtonProps) {
   const [quantity, setQuantity]       = useState(1);
   const [loadingCart, setLoadingCart] = useState(false);
+  const [addedCart, setAddedCart] = useState(false);
   const [loadingBuy, setLoadingBuy]   = useState(false);
   const [notifyLoading, setNotifyLoading] = useState(false);
   const [notified, setNotified]       = useState(false);
@@ -122,22 +125,24 @@ export default function AddToCartButton({
   };
 
   const handleAddToCart = async () => {
+    if (loadingCart || addedCart) return;
+    // Instant optimistic feedback; server call runs in background.
+    setLoadingCart(true);
+    toast.success('Cart-e add hoyeche ✓', { id: `cart-${productId}` });
+    if (session?.user) notifyCartOptimistic(quantity);
     try {
-      setLoadingCart(true);
       if (!session?.user) {
         addToGuestCart(productId, quantity, productDetails);
-        alert('Added to cart! Sign in to save your cart.');
-        return;
-      }
-      const res = await addToCartAction(productId, quantity);
-      if (res.success) {
-        alert(res.message || 'Product added to cart successfully!');
       } else {
-        alert(friendlyError(res.message, 'Failed to add to cart.'));
+        const res = await addToCartAction(productId, quantity);
+        if (!res.success) throw new Error(friendlyError(res.message, 'Failed to add to cart.'));
+        window.dispatchEvent(new Event('mv-cart-changed'));
       }
+      setAddedCart(true);
+      setTimeout(() => setAddedCart(false), 2000);
     } catch (error) {
-      console.error(error);
-      alert('Something went wrong.');
+      if (session?.user) notifyCartOptimistic(-quantity);
+      toast.error(error instanceof Error ? error.message : 'Cart-e add kora jayni. Abar try korun.', { id: `cart-${productId}` });
     } finally {
       setLoadingCart(false);
     }
@@ -191,11 +196,12 @@ export default function AddToCartButton({
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={loadingCart}
-          className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm transition duration-200 disabled:opacity-60"
+          disabled={loadingCart || addedCart}
+          aria-live="polite"
+          className={`w-full flex items-center justify-center gap-2 text-white font-semibold py-3 px-6 rounded-xl shadow-sm transition duration-200 disabled:opacity-80 ${addedCart ? 'bg-emerald-600' : 'bg-blue-600 hover:bg-blue-700'}`}
         >
-          {loadingCart ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShoppingCart className="w-5 h-5" />}
-          {loadingCart ? 'Adding...' : isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
+          {loadingCart ? <Loader2 className="w-5 h-5 animate-spin" /> : addedCart ? <Check className="w-5 h-5" /> : <ShoppingCart className="w-5 h-5" />}
+          {loadingCart ? 'Adding…' : addedCart ? 'Added ✓' : isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
         </button>
 
         <button

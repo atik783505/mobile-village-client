@@ -7,7 +7,8 @@ import { ShoppingCart, Loader2, Check } from 'lucide-react';
 import type { ProductData } from '@/types';
 import { useSession } from '@/lib/auth-client';
 import { addToCartAction } from '@/lib/actions/cart';
-import { addToGuestCart } from '@/lib/guest-cart';
+import { addToGuestCart, notifyCartOptimistic } from '@/lib/guest-cart';
+import toast from 'react-hot-toast';
 import { ADMIN_NOTICE } from '@/lib/role-client';
 import WishlistButton from '@/components/WishlistButton';
 
@@ -24,6 +25,8 @@ export default function ProductCard({ product }: { product: ProductData }) {
   const add = async () => {
     if (!product.id || out || state !== 'idle' || isAdmin) return;
     setState('adding');
+    toast.success('Cart-e add hoyeche ✓', { id: `cart-${product.id}` });
+    if (session?.user) notifyCartOptimistic(1);
     try {
       if (!session?.user) {
         addToGuestCart(product.id, 1, {
@@ -33,12 +36,14 @@ export default function ProductCard({ product }: { product: ProductData }) {
       } else {
         const res = await addToCartAction(product.id, 1);
         if (!res.success) throw new Error(res.message || 'Failed');
+        window.dispatchEvent(new Event('mv-cart-changed'));
       }
       setState('added');
-      setTimeout(() => setState('idle'), 1600);
+      setTimeout(() => setState('idle'), 2000);
     } catch {
+      if (session?.user) notifyCartOptimistic(-1);
       setState('idle');
-      alert('Could not add to cart. Please try again.');
+      toast.error('Cart-e add kora jayni. Abar try korun.', { id: `cart-${product.id}` });
     }
   };
 
@@ -85,7 +90,7 @@ export default function ProductCard({ product }: { product: ProductData }) {
               aria-label={`Add ${product.name} to cart`}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
               {state === 'adding' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : state === 'added' ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-              {state === 'added' ? 'Added' : product.isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
+              {state === 'adding' ? 'Adding…' : state === 'added' ? 'Added ✓' : product.isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
             </button>
           )}
         </div>

@@ -34,3 +34,7 @@ Run: `npm install && npm run dev` (needs .env — see .env.example).
 - AI shop assistant: floating chat (Bangla/Banglish/English), suggested questions, real product cards in chat with View/Add to Cart (guest cart works, admin sees no cart button), typing indicator and honest error fallback. Answers come from the server AI endpoint grounded in the real product database (Groq primary, Gemini fallback, rule-based fallback).
 - Admin: "AI diye description lekho" button on Add Product fills short/full description from name/brand/category/specs.
 
+
+## v1.6.1 (2026-12-09)
+- AI chat UX: message text wraps below (break-words/overflow-wrap anywhere, no horizontal overflow), bubbles user-right/AI-left, product cards fit 360px mobile width.
+- Add to Cart instant feedback everywhere (AI chat, product cards, product page): optimistic Adding…/Added ✓ button, cart badge updates immediately, "Cart-e add hoyeche" toast on tap; server runs in background and failure reverts badge + error toast.
