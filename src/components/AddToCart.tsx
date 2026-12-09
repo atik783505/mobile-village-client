@@ -8,6 +8,8 @@ import { AddToCartButtonProps } from '@/types';
 import { useSession } from '@/lib/auth-client';
 import { addToGuestCart } from '@/lib/guest-cart';
 import Link from 'next/link';
+import { ADMIN_NOTICE } from '@/lib/role-client';
+import { friendlyError } from '@/lib/friendly-error';
 
 export default function AddToCartButton({
   productId,
@@ -17,6 +19,7 @@ export default function AddToCartButton({
   productPrice,
   productDiscountPrice,
   productImages,
+  isPreorder,
 }: AddToCartButtonProps) {
   const [quantity, setQuantity]       = useState(1);
   const [loadingCart, setLoadingCart] = useState(false);
@@ -28,15 +31,19 @@ export default function AddToCartButton({
   const user    = session?.user as { role?: string } | undefined;
   const isAdmin = user?.role === 'admin';
 
-  const isOutOfStock = !isAvailable || stock <= 0;
+  // Pre-order items can be ordered before stock arrives.
+  const isOutOfStock = !isAvailable || (stock <= 0 && !isPreorder);
 
   // Admin cannot purchase
   if (isAdmin) {
     return (
-      <div className="pt-4">
-        <p className="text-sm text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-center">
-          Admin account দিয়ে purchase করা যাবে না।
+      <div className="pt-4 space-y-3">
+        <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-center">
+          {ADMIN_NOTICE}
         </p>
+        <Link href="/dashboard" className="block text-center text-sm font-semibold text-emerald-600 hover:underline">
+          Go to Admin Dashboard →
+        </Link>
       </div>
     );
   }
@@ -46,8 +53,9 @@ export default function AddToCartButton({
     const handleNotify = async () => {
       if (!session?.user) return; // redirect to signin via UI below
       setNotifyLoading(true);
-      await addToWishlistAction(productId, true); // notifyOnRestock = true
-      setNotified(true);
+      const res = await addToWishlistAction(productId, true); // notifyOnRestock = true
+      if (res.success) setNotified(true);
+      else alert(friendlyError(res.message, 'Request save kora jayni. Abar try korun.'));
       setNotifyLoading(false);
     };
 
@@ -62,7 +70,7 @@ export default function AddToCartButton({
           notified ? (
             <div className="flex items-center gap-2 px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-700 font-medium">
               <Bell className="w-4 h-4 shrink-0" />
-              You'll be notified when this is back in stock!
+              Request saved. The shop will contact you if this comes back in stock — this is not a guarantee.
             </div>
           ) : (
             <button
@@ -73,7 +81,7 @@ export default function AddToCartButton({
               {notifyLoading
                 ? <Loader2 className="w-5 h-5 animate-spin" />
                 : <Bell className="w-5 h-5" />}
-              {notifyLoading ? 'Saving…' : 'Notify Me When Back in Stock'}
+              {notifyLoading ? 'Saving…' : 'Request Restock Alert'}
             </button>
           )
         ) : (
@@ -82,7 +90,7 @@ export default function AddToCartButton({
             className="w-full flex items-center justify-center gap-2 py-3 px-6 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl shadow-sm transition duration-200"
           >
             <Bell className="w-5 h-5" />
-            Sign in to Get Notified
+            Sign in to Request a Restock Alert
           </Link>
         )}
 
@@ -90,7 +98,8 @@ export default function AddToCartButton({
         {session?.user && !notified && (
           <button
             onClick={async () => {
-              await addToWishlistAction(productId, false);
+              const res = await addToWishlistAction(productId, false);
+              alert(res.success ? 'Saved to your wishlist.' : friendlyError(res.message, 'Could not save to wishlist.'));
             }}
             className="w-full flex items-center justify-center gap-2 py-2.5 px-6 border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-xl transition duration-200"
           >
@@ -124,7 +133,7 @@ export default function AddToCartButton({
       if (res.success) {
         alert(res.message || 'Product added to cart successfully!');
       } else {
-        alert(res.message || 'Failed to add to cart.');
+        alert(friendlyError(res.message, 'Failed to add to cart.'));
       }
     } catch (error) {
       console.error(error);
@@ -150,7 +159,7 @@ export default function AddToCartButton({
       if (res.success) {
         window.location.href = '/allcart';
       } else {
-        alert(res.message || 'Could not proceed to checkout.');
+        alert(friendlyError(res.message, 'Could not proceed to checkout.'));
       }
     } catch (error) {
       console.error(error);
@@ -171,7 +180,7 @@ export default function AddToCartButton({
           id="quantity"
           name="quantity"
           min="1"
-          max={stock || 1}
+          max={stock > 0 ? stock : 99}
           value={quantity}
           onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
           className="w-20 rounded-lg border border-gray-300 py-2 px-3 text-center text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -186,7 +195,7 @@ export default function AddToCartButton({
           className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm transition duration-200 disabled:opacity-60"
         >
           {loadingCart ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShoppingCart className="w-5 h-5" />}
-          {loadingCart ? 'Adding...' : 'Add to Cart'}
+          {loadingCart ? 'Adding...' : isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
         </button>
 
         <button
@@ -195,7 +204,7 @@ export default function AddToCartButton({
           className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-6 rounded-xl shadow-sm transition duration-200 disabled:opacity-60"
         >
           {loadingBuy ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShoppingBag className="w-5 h-5" />}
-          {loadingBuy ? 'Processing...' : 'Buy Now'}
+          {loadingBuy ? 'Processing...' : isPreorder && stock <= 0 ? 'Pre-order Now' : 'Buy Now'}
         </button>
       </div>
     </form>

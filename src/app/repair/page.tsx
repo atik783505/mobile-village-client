@@ -4,10 +4,22 @@ import { useState, useEffect } from 'react';
 import { Wrench, CheckCircle2 } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
 import { useSession } from '@/lib/auth-client';
+import AdminRedirect from '@/components/AdminRedirect';
+import { friendlyError } from '@/lib/friendly-error';
+import { createRepairAction } from '@/lib/actions/service';
+import { isValidBdPhone, BD_PHONE_ERROR } from '@/lib/phone';
 
 const PROBLEM_TYPES = ['Screen', 'Battery', 'Charging', 'Software', 'Speaker', 'Camera', 'Other'];
 
 export default function RepairPage() {
+  return (
+    <AdminRedirect>
+      <RepairForm />
+    </AdminRedirect>
+  );
+}
+
+function RepairForm() {
   const { data: session } = useSession();
   const user = session?.user as { id?: string; name?: string } | undefined;
 
@@ -32,20 +44,13 @@ export default function RepairPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidBdPhone(form.phone)) { setError(BD_PHONE_ERROR); return; }
     setLoading(true); setError('');
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      // Pass userId if logged in so the booking is linked to their account
-      if (user?.id) headers['x-user-id'] = user.id;
-
-      const res = await fetch(`${baseUrl}/api/repairs`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.message ?? 'Booking failed.'); }
+      // Server action forwards x-user-id + x-session-token when signed in,
+      // so the booking is linked to the account (guests: no auth headers).
+      const res = await createRepairAction(form);
+      if (!res.success) { setError(friendlyError(res.message, 'Booking failed. Abar try korun.')); }
       else { setSuccess(true); }
     } catch { setError('Something went wrong. Please try again.'); }
     setLoading(false);

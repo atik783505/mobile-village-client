@@ -6,14 +6,16 @@ import { getCartAction } from '@/lib/api/cart';
 import { CartData } from '@/types';
 import { useSession } from '@/lib/auth-client';
 import Spinner from '@/components/ui/Spinner';
+import { useAdminRedirect, AdminNoticeCard } from '@/components/AdminRedirect';
 
 export default function CheckoutPage() {
+  const { blocked: isAdmin } = useAdminRedirect();
   const { data: session, isPending } = useSession();
   const [serverCart, setServerCart] = useState<CartData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (isPending) return;
+    if (isPending || isAdmin) return;
 
     const loadCart = async () => {
       // Guest — serverCart null, localStorage theke nebe
@@ -46,7 +48,9 @@ export default function CheckoutPage() {
     };
 
     loadCart();
-  }, [session, isPending]);
+  }, [session, isPending, isAdmin]);
+
+  if (isAdmin) return <AdminNoticeCard />;
 
   if (loading || isPending) {
     return (

@@ -8,7 +8,7 @@ export interface ProductData {
     stock?: number;
     images?: string[];
     brand?: string | null;
-    sku: string;
+    sku: string | null;
     discountPrice?: number | null;
     saleEndsAt?: string | null;
     isAvailable?: boolean;
@@ -37,6 +37,7 @@ export interface AddToCartButtonProps {
     productPrice: number;
     productDiscountPrice?: number | null;
     productImages: string[];
+    isPreorder?: boolean;
 }
 
 export interface CartItem {
@@ -55,6 +56,35 @@ export interface CartItem {
 export interface CartData {
     id: string;
     items: CartItem[];
+}
+
+export interface RepairBooking {
+    id: string;
+    userId?: string | null;
+    name: string;
+    phone: string;
+    phoneModel: string;
+    problemType: string;
+    description?: string | null;
+    preferredDate: string;
+    status: string;
+    createdAt: string;
+    user?: { name: string; email: string } | null;
+}
+
+export interface TradeInRequest {
+    id: string;
+    userId?: string | null;
+    name: string;
+    phone: string;
+    oldModel: string;
+    condition: string;
+    expectedPrice: number;
+    estimateMin: number;
+    estimateMax: number;
+    status: string;
+    createdAt: string;
+    user?: { name: string; email: string } | null;
 }
 
 export type ActionResponse<T = unknown> = {

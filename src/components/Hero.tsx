@@ -1,7 +1,11 @@
+'use client';
+
 import Link from 'next/link';
+import { useRole } from '@/lib/role-client';
 import { ShoppingBag, Wrench, RefreshCw, ArrowRight } from 'lucide-react';
 
 export default function Hero() {
+  const { isAdmin } = useRole();
   return (
     <section className="bg-white border-b border-gray-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-20">
@@ -32,13 +36,22 @@ export default function Hero() {
                 <ShoppingBag className="w-4 h-4" />
                 Shop Now
               </Link>
-              <Link
-                href="/repair"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 hover:border-emerald-400 hover:bg-emerald-50 text-gray-700 font-semibold rounded-xl transition-all"
-              >
-                <Wrench className="w-4 h-4" />
-                Book Repair
-              </Link>
+              {isAdmin ? (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 hover:border-emerald-400 hover:bg-emerald-50 text-gray-700 font-semibold rounded-xl transition-all"
+                >
+                  Admin Dashboard
+                </Link>
+              ) : (
+                <Link
+                  href="/repair"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 hover:border-emerald-400 hover:bg-emerald-50 text-gray-700 font-semibold rounded-xl transition-all"
+                >
+                  <Wrench className="w-4 h-4" />
+                  Book Repair
+                </Link>
+              )}
             </div>
 
             {/* Quick trust badges */}
@@ -46,7 +59,7 @@ export default function Hero() {
               {[
                 '✓ Clear prices',
                 '✓ Cash on Delivery',
-                '✓ Warranty Support',
+                '✓ Repair booking',
               ].map((t) => (
                 <span key={t} className="text-xs font-medium text-gray-500">{t}</span>
               ))}
@@ -81,12 +94,12 @@ export default function Hero() {
             </div>
 
             <div className="absolute -top-4 right-5 sm:right-8 bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-3">
-              <div className="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center font-bold text-sm shrink-0">
-                ⭐
+              <div className="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center shrink-0">
+                <Wrench className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-sm font-bold text-gray-900">4.9 / 5 Rating</p>
-                <p className="text-xs text-gray-500">2,000+ happy customers</p>
+                <p className="text-sm font-bold text-gray-900">Repair &amp; Exchange</p>
+                <p className="text-xs text-gray-500">Book online, pay at the shop</p>
               </div>
             </div>
           </div>
@@ -95,11 +108,18 @@ export default function Hero() {
 
         {/* Service quick links */}
         <div className="mt-12 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[
-            { href: '/allproduct', icon: <ShoppingBag className="w-4 h-4" />, label: 'Buy Phone', desc: 'Latest models in stock' },
-            { href: '/repair', icon: <Wrench className="w-4 h-4" />, label: 'Book Repair', desc: 'Screen, battery & more' },
-            { href: '/trade-in', icon: <RefreshCw className="w-4 h-4" />, label: 'Trade-In', desc: 'Sell your old phone' },
-          ].map((s) => (
+          {(isAdmin
+            ? [
+                { href: '/allproduct', icon: <ShoppingBag className="w-4 h-4" />, label: 'View Shop', desc: 'Customer view of products' },
+                { href: '/dashboard/admin/orders', icon: <Wrench className="w-4 h-4" />, label: 'Orders', desc: 'Fulfil customer orders' },
+                { href: '/dashboard/admin/manage-product', icon: <RefreshCw className="w-4 h-4" />, label: 'Products', desc: 'Manage catalogue' },
+              ]
+            : [
+                { href: '/allproduct', icon: <ShoppingBag className="w-4 h-4" />, label: 'Buy Phone', desc: 'Latest models in stock' },
+                { href: '/repair', icon: <Wrench className="w-4 h-4" />, label: 'Book Repair', desc: 'Screen, battery & more' },
+                { href: '/trade-in', icon: <RefreshCw className="w-4 h-4" />, label: 'Trade-In', desc: 'Sell your old phone' },
+              ]
+          ).map((s) => (
             <Link
               key={s.href}
               href={s.href}

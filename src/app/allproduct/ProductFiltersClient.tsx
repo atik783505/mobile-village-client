@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useTransition, useEffect, Suspense } from 'react';
+import { useState, useTransition, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { getCategories, getAllProducts } from '@/lib/api/product';
 
-const CATEGORIES = ['Smartphone', 'Laptop', 'Accessories', 'Smartwatch', 'Earbuds', 'Chargers'];
-const BRANDS     = ['Apple', 'Samsung', 'Xiaomi', 'OnePlus', 'Oppo', 'Vivo', 'Realme', 'Nokia'];
+// Fallbacks only until live data loads — real lists come from the API so
+// empty categories (Earbuds/Chargers) and absent brands never show.
+const FALLBACK_CATEGORIES = ['Smartphone', 'Accessories', 'Smartwatch'];
 const SORT_OPTIONS = [
   { label: 'Newest',      value: 'newest' },
   { label: 'Price: Low',  value: 'price_asc' },
@@ -25,6 +27,24 @@ function ProductFiltersContent() {
   const [maxPrice, setMaxPrice] = useState('');
   const [inStock,  setInStock]  = useState(false);
   const [sortBy,   setSortBy]   = useState('newest');
+  const [categories, setCategories] = useState<string[]>(FALLBACK_CATEGORIES);
+  const [brands, setBrands] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCategories()
+      .then((cats) => { if (!cancelled && cats.length) setCategories(cats.map((c) => c.name)); })
+      .catch(() => {});
+    getAllProducts()
+      .then((products: { brand?: string | null }[]) => {
+        if (cancelled || !Array.isArray(products)) return;
+        const derived = [...new Set(products.map((p) => p.brand?.trim()).filter(Boolean) as string[])]
+          .sort((a, b) => a.localeCompare(b));
+        setBrands(derived);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Sync state with URL params
   useEffect(() => {
@@ -37,6 +57,27 @@ function ProductFiltersContent() {
     setSortBy(searchParams.get('sortBy') ?? 'newest');
   }, [searchParams]);
 
+  const applyRef = useRef<(o?: Record<string, string | boolean | undefined>) => void>(() => {});
+
+  // Debounced auto-search: typing no longer needs the Search button,
+  // and we don't fire a request per keystroke.
+  useEffect(() => {
+    if (search === (searchParams.get('search') ?? '')) return;
+    const t = setTimeout(() => applyRef.current({ search }), 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  useEffect(() => {
+    if (
+      minPrice === (searchParams.get('minPrice') ?? '') &&
+      maxPrice === (searchParams.get('maxPrice') ?? '')
+    ) return;
+    const t = setTimeout(() => applyRef.current({ minPrice, maxPrice }), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minPrice, maxPrice]);
+
   const apply = (overrides: Record<string, string | boolean | undefined> = {}) => {
     const vals = {
       search, brand, category, minPrice, maxPrice,
@@ -47,6 +88,7 @@ function ProductFiltersContent() {
     Object.entries(vals).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
     startTransition(() => { router.push(`/allproduct?${params.toString()}`); });
   };
+  applyRef.current = apply;
 
   const reset = () => {
     setSearch(''); setBrand(''); setCategory('');
@@ -111,7 +153,10 @@ function ProductFiltersContent() {
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               <option value="">All Categories</option>
-              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {category && !categories.includes(category) && (
+                <option value={category}>{category}</option>
+              )}
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
@@ -122,7 +167,10 @@ function ProductFiltersContent() {
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               <option value="">All Brands</option>
-              {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
+              {brand && !brands.includes(brand) && (
+                <option value={brand}>{brand}</option>
+              )}
+              {brands.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
           <div>

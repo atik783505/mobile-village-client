@@ -5,14 +5,15 @@ import { useEffect, useState } from 'react';
 import {
   ShoppingBag, Search, Menu, X, ChevronDown, LayoutDashboard,
   User as UserIcon, Settings, LogOut, Heart, Package, Wrench,
-  RefreshCcw, Info, Home, Store,
+  RefreshCcw, Info, Home, Store, Smartphone,
 } from 'lucide-react';
-import Image from 'next/image';
 import { useSession, authClient } from '@/lib/auth-client';
 import { usePathname, useRouter } from 'next/navigation';
 import { Avatar, Dropdown } from '@heroui/react';
 import Spinner from '@/components/ui/Spinner';
 import { getCategories, type CategoryData } from '@/lib/api/product';
+import { getGuestCartCount } from '@/lib/guest-cart';
+import { getCartAction } from '@/lib/api/cart';
 
 function getFallbackText(name?: string | null) {
   if (!name) return 'US';
@@ -34,13 +35,89 @@ export default function Navbar() {
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [categories, setCategories] = useState<CategoryData[]>([]);
+  const [cartCount, setCartCount] = useState(0);
   const { data: session } = useSession();
   const user = session?.user as (NonNullable<typeof session>['user'] & { role?: string }) | undefined;
   const router = useRouter();
   const pathname = usePathname();
 
-  useEffect(() => { getCategories().then(setCategories).catch(() => {}); }, []);
+  const isAdmin = user?.role === 'admin';
+  // Admins get admin links only — no cart/wishlist/repair/trade-in/customer orders.
+  const visibleQuickLinks = isAdmin
+    ? [
+        { label: 'Admin Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { label: 'Orders & Fulfillment', href: '/dashboard/admin/orders', icon: Package },
+        { label: 'Manage Products', href: '/dashboard/admin/manage-product', icon: Store },
+        { label: 'About Us', href: '/about', icon: Info },
+      ]
+    : quickLinks;
+  const profileLinks = isAdmin
+    ? [
+        { id: 'dashboard', label: 'Admin Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { id: 'products', label: 'Manage Products', href: '/dashboard/admin/manage-product', icon: Store },
+        { id: 'orders', label: 'Orders & Fulfillment', href: '/dashboard/admin/orders', icon: Package },
+        { id: 'customers', label: 'Customers', href: '/dashboard/admin/customers', icon: UserIcon },
+      ]
+    : [
+        { id: 'profile', label: 'My Profile', href: '/dashboard/user/profile', icon: UserIcon },
+        { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { id: 'orders', label: 'My Orders', href: '/dashboard/user/orders', icon: Package },
+        { id: 'wishlist', label: 'My Wishlist', href: '/dashboard/user/wishlist', icon: Heart },
+        { id: 'settings', label: 'Profile Settings', href: '/dashboard/user/profile', icon: Settings },
+      ];
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('mv-categories');
+      if (cached) {
+        const { at, data } = JSON.parse(cached);
+        if (Date.now() - at < 5 * 60 * 1000 && Array.isArray(data)) {
+          setCategories(data);
+          return;
+        }
+      }
+    } catch { /* ignore */ }
+    getCategories()
+      .then((data) => {
+        setCategories(data);
+        try {
+          sessionStorage.setItem('mv-categories', JSON.stringify({ at: Date.now(), data }));
+        } catch { /* ignore */ }
+      })
+      .catch(() => {});
+  }, []);
   useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
+
+  // Cart badge: guest count from localStorage (live via mv-cart-changed),
+  // signed-in customer count from the server cart.
+  useEffect(() => {
+    if (isAdmin) { setCartCount(0); return; }
+    let cancelled = false;
+    const refresh = async () => {
+      if (!user) { if (!cancelled) setCartCount(getGuestCartCount()); return; }
+      try {
+        const res = await getCartAction();
+        const items = (res.data as { items?: { quantity: number }[] } | null)?.items ?? [];
+        if (!cancelled) setCartCount(items.reduce((sum, i) => sum + (i.quantity || 0), 0));
+      } catch { /* keep previous count */ }
+    };
+    refresh();
+    const onChange = () => { if (!user) setCartCount(getGuestCartCount()); else refresh(); };
+    window.addEventListener('mv-cart-changed', onChange);
+    window.addEventListener('focus', onChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('mv-cart-changed', onChange);
+      window.removeEventListener('focus', onChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, isAdmin, pathname]);
+
+  const cartBadge = cartCount > 0 && (
+    <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white">
+      {cartCount > 99 ? '99+' : cartCount}
+    </span>
+  );
 
   if (pathname.startsWith('/dashboard')) return null;
 
@@ -83,8 +160,9 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="Mobile Village home">
-          <Image src="/assets/mobile_village.jfif" alt="Mobile Village logo" width={40} height={40}
-            className="h-10 w-10 rounded-full object-cover ring-2 ring-emerald-500/20 transition-all group-hover:ring-emerald-500/50" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-emerald-500/20 transition-all group-hover:ring-emerald-500/50">
+            <Smartphone className="h-5 w-5" />
+          </span>
           <span className="text-xl font-bold tracking-tight text-slate-900">
             Mobile<span className="text-emerald-600">Village</span>
           </span>
@@ -112,7 +190,7 @@ export default function Navbar() {
               Quick Links <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-hover:rotate-180" />
             </button>
             <div className="invisible absolute left-0 top-full z-50 w-60 rounded-2xl border border-slate-100 bg-white p-2 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-              {quickLinks.map(({ label, href, icon: Icon }) => (
+              {visibleQuickLinks.map(({ label, href, icon: Icon }) => (
                 <Link key={href} href={href} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-emerald-50 hover:text-emerald-700">
                   <Icon className="h-4 w-4 text-emerald-600" /> {label}
                 </Link>
@@ -124,12 +202,18 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-4 lg:flex">
           <div className="w-56">{searchBox('nav-search')}</div>
-          <Link href="/dashboard/user/wishlist" aria-label="Wishlist" className="rounded-xl bg-slate-50 p-2.5 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-600">
-            <Heart className="h-5 w-5" />
-          </Link>
-          <Link href="/allcart" aria-label="Cart" className="rounded-xl bg-slate-50 p-2.5 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-600">
-            <ShoppingBag className="h-5 w-5" />
-          </Link>
+          {!isAdmin && (
+            <>
+              <Link href="/dashboard/user/wishlist" aria-label="Wishlist" className="rounded-xl bg-slate-50 p-2.5 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-600">
+                <Heart className="h-5 w-5" />
+              </Link>
+              <Link href="/allcart" aria-label={cartCount > 0 ? `Cart, ${cartCount} item${cartCount !== 1 ? 's' : ''}` : 'Cart'}
+                className="relative rounded-xl bg-slate-50 p-2.5 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-600">
+                <ShoppingBag className="h-5 w-5" />
+                {cartBadge}
+              </Link>
+            </>
+          )}
           {user ? (
             <Dropdown>
               <Dropdown.Trigger aria-label="Profile menu" className="cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
@@ -146,13 +230,7 @@ export default function Navbar() {
                   </span>
                 </div>
                 <Dropdown.Menu className="space-y-1 p-1">
-                  {[
-                    { id: 'profile', label: 'My Profile', href: '/dashboard/user/profile', icon: UserIcon },
-                    { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-                    { id: 'orders', label: 'My Orders', href: '/dashboard/user/orders', icon: Package },
-                    { id: 'wishlist', label: 'My Wishlist', href: '/dashboard/user/wishlist', icon: Heart },
-                    { id: 'settings', label: 'Profile Settings', href: '/dashboard/user/profile', icon: Settings },
-                  ].map(({ id, label, href, icon: Icon }) => (
+                  {profileLinks.map(({ id, label, href, icon: Icon }) => (
                     <Dropdown.Item key={id} id={id} textValue={label} onClick={() => router.push(href)}
                       className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700">
                       <Icon className="h-4 w-4 text-emerald-600" /><span>{label}</span>
@@ -175,7 +253,13 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <Link href="/allcart" aria-label="Cart" className="p-2 text-slate-700"><ShoppingBag className="h-5 w-5" /></Link>
+          {!isAdmin && (
+            <Link href="/allcart" aria-label={cartCount > 0 ? `Cart, ${cartCount} item${cartCount !== 1 ? 's' : ''}` : 'Cart'}
+              className="relative p-2 text-slate-700">
+              <ShoppingBag className="h-5 w-5" />
+              {cartBadge}
+            </Link>
+          )}
           <button type="button" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle menu" aria-expanded={isMobileMenuOpen}
             className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100">
@@ -209,7 +293,7 @@ export default function Navbar() {
               </>
             )}
             <p className="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-slate-400">Quick Links</p>
-            {quickLinks.map(({ label, href, icon: Icon }) => (
+            {visibleQuickLinks.map(({ label, href, icon: Icon }) => (
               <Link key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-emerald-50 hover:text-emerald-700">
                 <Icon className="h-4 w-4 text-emerald-600" /> {label}
               </Link>
@@ -228,13 +312,16 @@ export default function Navbar() {
                     <span className="mt-1 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">{user.role || 'user'}</span>
                   </div>
                 </div>
-                {[
-                  { label: 'My Profile', href: '/dashboard/user/profile', icon: UserIcon },
-                  { label: 'Edit Profile', href: '/dashboard/user/profile', icon: Settings },
-                  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-                  { label: 'My Orders', href: '/dashboard/user/orders', icon: Package },
-                  { label: 'My Wishlist', href: '/dashboard/user/wishlist', icon: Heart },
-                ].map(({ label, href, icon: Icon }) => (
+                {(isAdmin
+                  ? profileLinks.map(({ label, href, icon }) => ({ label, href, icon }))
+                  : [
+                      { label: 'My Profile', href: '/dashboard/user/profile', icon: UserIcon },
+                      { label: 'Edit Profile', href: '/dashboard/user/profile', icon: Settings },
+                      { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+                      { label: 'My Orders', href: '/dashboard/user/orders', icon: Package },
+                      { label: 'My Wishlist', href: '/dashboard/user/wishlist', icon: Heart },
+                    ]
+                ).map(({ label, href, icon: Icon }) => (
                   <Link key={label} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700">
                     <Icon className="h-4 w-4 text-emerald-600" /> {label}
                   </Link>

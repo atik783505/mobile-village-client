@@ -17,11 +17,12 @@ export default async function CustomersPage() {
   noStore();
 
   let customers: Customer[] = [];
+  let loadError = '';
   try {
     const res = await serverFetch('/api/users');
     customers = res.data ?? [];
-  } catch {
-    customers = [];
+  } catch (error) {
+    loadError = error instanceof Error ? error.message : 'Could not load customers.';
   }
 
   const userCount = customers.filter((c) => c.role === 'user').length;
@@ -34,7 +35,7 @@ export default async function CustomersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-gray-100 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
-          <p className="text-sm text-gray-500 mt-1">{customers.length} registered users</p>
+          <p className="text-sm text-gray-500 mt-1">{loadError ? 'Could not load' : `${customers.length} registered users`}</p>
         </div>
       </div>
 
@@ -52,8 +53,17 @@ export default async function CustomersPage() {
         ))}
       </div>
 
-      {/* Customer table */}
-      {customers.length === 0 ? (
+      {/* Customer table — load failure is distinct from a genuinely empty list */}
+      {loadError ? (
+        <div role="alert" className="text-center py-16 bg-red-50 rounded-2xl border border-red-200 px-4">
+          <Users className="w-10 h-10 text-red-300 mx-auto mb-3" />
+          <p className="text-sm font-semibold text-red-700">Couldn&apos;t load customers.</p>
+          <p className="text-sm text-red-600 mt-1">{loadError}</p>
+          <Link href="/dashboard/admin/customers" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700">
+            Try Again
+          </Link>
+        </div>
+      ) : customers.length === 0 ? (
         <div className="text-center py-16 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
           <Users className="w-10 h-10 text-gray-300 mx-auto mb-3" />
           <p className="text-sm font-medium text-gray-500">No customers found.</p>

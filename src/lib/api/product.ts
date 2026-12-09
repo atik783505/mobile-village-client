@@ -10,6 +10,8 @@ export interface ProductFilters {
   maxPrice?: string;
   inStock?: boolean;
   sortBy?: 'newest' | 'price_asc' | 'price_desc';
+  /** Admin only: also return archived (isAvailable=false) products. */
+  includeArchived?: boolean;
 }
 
 function buildQuery(filters: ProductFilters = {}): string {
@@ -21,6 +23,7 @@ function buildQuery(filters: ProductFilters = {}): string {
   if (filters.maxPrice)  params.set('maxPrice', filters.maxPrice);
   if (filters.inStock)   params.set('inStock',  'true');
   if (filters.sortBy && filters.sortBy !== 'newest') params.set('sortBy', filters.sortBy);
+  if (filters.includeArchived) params.set('includeArchived', 'true');
   const q = params.toString();
   return q ? `?${q}` : '';
 }
@@ -34,6 +37,11 @@ export const getAllProducts = async (filters?: ProductFilters) => {
     throw error;
   }
 };
+
+// Admin catalogue — includes archived products so they can be restored.
+// serverFetch forwards the session token, which the API requires before
+// honouring includeArchived.
+export const getAdminProducts = async () => getAllProducts({ includeArchived: true });
 
 export const getFlashSaleProducts = async () => {
   try {

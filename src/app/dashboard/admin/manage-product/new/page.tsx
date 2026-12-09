@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@heroui/react";
 import { Plus, Trash2, ArrowLeft, PackagePlus, ImagePlus, Loader2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ProductData } from "@/types";
 import { createProduct } from "@/lib/actions/product";
+import { friendlyError } from "@/lib/friendly-error";
+import { getCategories } from "@/lib/api/product";
+import { validateImageFile, IMAGE_ACCEPT_ATTR } from "@/lib/image-upload";
 
 
 export default function AddProductPage() {
@@ -26,7 +29,18 @@ export default function AddProductPage() {
     shortDescription: "",
     fullDescription: "",
     images: [""],
+    isAvailable: true,
+    isFeatured: false,
+    isPreorder: false,
+    saleEndsAt: null,
   });
+  const [categories, setCategories] = useState<string[]>([]);
+
+  useEffect(() => {
+    getCategories()
+      .then((cats) => setCategories(cats.map((c) => c.name)))
+      .catch(() => {});
+  }, []);
 
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>([
     { key: "", value: "" },
@@ -51,6 +65,8 @@ export default function AddProductPage() {
   const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const invalid = validateImageFile(file);
+    if (invalid) { setErrorMsg(invalid); e.target.value = ""; return; }
 
     setUploadingIndex(index);
     setErrorMsg(null);
@@ -70,7 +86,7 @@ export default function AddProductPage() {
         const imageUrl = data.data.url;
         handleImageChange(index, imageUrl);
       } else {
-        setErrorMsg(data.error?.message || "Failed to upload image to ImageBB");
+        setErrorMsg(friendlyError(data.error?.message, "Image upload kora jayni. Abar try korun."));
       }
     } catch (err) {
       setErrorMsg("Image upload failed. Please check your connection.");
@@ -128,6 +144,10 @@ export default function AddProductPage() {
       fullDescription: formData.fullDescription,
       discountPrice: formData.discountPrice || null,
       images: (formData.images || []).filter((img) => img.trim() !== ""),
+      isAvailable: formData.isAvailable ?? true,
+      isFeatured: !!formData.isFeatured,
+      isPreorder: !!formData.isPreorder,
+      saleEndsAt: formData.saleEndsAt ? new Date(formData.saleEndsAt).toISOString() : null,
       specifications: Object.keys(specificationsObj).length > 0 ? specificationsObj : null,
     };
 
@@ -137,7 +157,7 @@ export default function AddProductPage() {
       if (res.success) {
         router.push("/dashboard/admin/manage-product");
       } else {
-        setErrorMsg(res.message || "Failed to create product");
+        setErrorMsg(friendlyError(res.message, "Failed to create product"));
       }
     } catch (err) {
       setErrorMsg("An unexpected error occurred");
@@ -272,7 +292,7 @@ export default function AddProductPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                    Price ($) <span className="text-rose-500">*</span>
+                    Price (৳) <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -289,7 +309,7 @@ export default function AddProductPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                    Discount Price ($)
+                    Discount Price (৳)
                   </label>
                   <input
                     type="number"
@@ -374,19 +394,52 @@ export default function AddProductPage() {
                 <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
                   Select Category <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <input
+                  type="text"
                   name="category"
                   required
+                  list="product-categories"
+                  placeholder="Pick existing or type a new category"
                   value={formData.category || ""}
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                >
-                  <option value="">Select a category</option>
-                  <option value="Smartphone">Smartphone</option>
-                  <option value="Laptop">Laptop</option>
-                  <option value="Accessories">Accessories</option>
-                  <option value="Smartwatch">Smartwatch</option>
-                </select>
+                />
+                <datalist id="product-categories">
+                  {categories.map((c) => <option key={c} value={c} />)}
+                </datalist>
+              </div>
+            </div>
+
+
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+              <h2 className="text-base font-bold text-gray-900 border-b border-gray-100 pb-3">
+                Visibility &amp; Sale
+              </h2>
+              {([
+                ['isAvailable', 'Available in shop', 'Uncheck to archive / hide this product'],
+                ['isFeatured', 'Featured product', 'Show in featured sections'],
+                ['isPreorder', 'Pre-order', 'Allow ordering before stock arrives'],
+              ] as const).map(([name, label, hint]) => (
+                <label key={name} className="flex items-start gap-3 cursor-pointer">
+                  <input type="checkbox" name={name}
+                    checked={!!formData[name]}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, [name]: e.target.checked }))}
+                    className="mt-0.5 w-4 h-4 accent-emerald-600" />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-800">{label}</span>
+                    <span className="block text-xs text-gray-400">{hint}</span>
+                  </span>
+                </label>
+              ))}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
+                  Sale Ends At (optional)
+                </label>
+                <input type="datetime-local" name="saleEndsAt"
+                  value={formData.saleEndsAt ? String(formData.saleEndsAt).slice(0, 16) : ''}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all" />
+                <p className="mt-1 text-xs text-gray-400">Flash-sale countdown end. Leave empty for no sale end.</p>
               </div>
             </div>
 
@@ -442,7 +495,7 @@ export default function AddProductPage() {
                         )}
                        <input
                           type="file"
-                          accept="image/*"
+                          accept={IMAGE_ACCEPT_ATTR}
                           className="hidden"
                           onChange={(e) => handleImageUpload(index, e)} // এখানে আগের ভুল কোডটি সংশোধন করা হয়েছে
                           disabled={uploadingIndex === index}

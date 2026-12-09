@@ -9,7 +9,7 @@ import {
   LuLayoutDashboard, LuUsers, LuClipboardList,
   LuFolderTree, LuTag, LuMessageSquare, LuWarehouse,
   LuSettings, LuHistory, LuUser, LuShoppingBag,
-  LuHeart, LuCircleX, LuMenu, LuLogOut, LuX
+  LuHeart, LuCircleX, LuMenu, LuLogOut, LuX, LuWrench, LuRefreshCcw
 } from "react-icons/lu";
 import toast from 'react-hot-toast';
 
@@ -33,6 +33,8 @@ const navLinkMap = {
     { name: "My Profile", href: "/dashboard/user/profile", icon: LuSettings },
     { name: "Order History", href: "/dashboard/user/orders", icon: LuShoppingBag },
     { name: "Wishlist & Reviews", href: "/dashboard/user/wishlist", icon: LuHeart },
+    { name: "My Repair Bookings", href: "/dashboard/user/repairs", icon: LuWrench },
+    { name: "My Trade-In Requests", href: "/dashboard/user/trade-ins", icon: LuRefreshCcw },
   ],
   admin: [
     { name: "Dashboard Overview", href: "/dashboard", icon: LuLayoutDashboard },
@@ -40,6 +42,8 @@ const navLinkMap = {
     { name: "Orders & Fulfillment", href: "/dashboard/admin/orders", icon: LuShoppingBag },
     { name: "Customers", href: "/dashboard/admin/customers", icon: LuUsers },
     { name: "Coupons", href: "/dashboard/admin/coupons", icon: LuTag },
+    { name: "Repair Bookings", href: "/dashboard/admin/repairs", icon: LuWrench },
+    { name: "Trade-In Requests", href: "/dashboard/admin/trade-ins", icon: LuRefreshCcw },
     { name: "Sales Report", href: "/dashboard/admin/reports", icon: LuHistory },
   ]
 };

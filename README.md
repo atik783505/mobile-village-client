@@ -23,3 +23,9 @@ Next.js frontend for the Mobile Village mobile phone shop. Cash on Delivery only
 - aria-labels on cart/menu/search; vercel.json [skip deploy] rule (only last push deploys)
 
 Run: `npm install && npm run dev` (needs .env — see .env.example).
+
+## v1.5.0 (2026-12-09)
+- Role separation: admin cannot wishlist/cart/checkout/repair/trade-in/review; customer blocked from admin, admin redirected from customer pages.
+- Product delete archives products with orders (order history intact, restore from admin list), friendly errors, no raw Prisma errors.
+- Admin order fulfilment next-step buttons matching server transitions.
+- Admin repairs/trade-ins pages, customer my repairs/trade-ins, checkout guest-cart sync + BD phone validation, dynamic categories/brands, honest copy, home single-fetch + lazy images + search debounce.

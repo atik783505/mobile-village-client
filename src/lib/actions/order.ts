@@ -66,6 +66,8 @@ export const updateOrderStatusAction = async (
       'PATCH'
     );
     revalidatePath('/dashboard/admin/orders');
+    revalidatePath('/dashboard/user/orders');
+    revalidatePath('/dashboard');
     return { success: true, data: res.data, message: res.message };
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Something went wrong';

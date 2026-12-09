@@ -1,12 +1,13 @@
 "use client";
 
 import { Chip, Button, Table } from "@heroui/react";
-import { Plus, Package, Search, Edit3, Trash2, Eye, Star } from "lucide-react";
+import { Plus, Package, Search, Edit3, Trash2, Eye, Star, ArchiveRestore, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useMemo } from "react";
 // আপনার পূর্বে ঘোষিত ProductData ইন্টারফেসটি ইমপোর্ট বা ব্যবহার করুন
 import type { ProductData } from "@/types";
-import { updateProduct } from "@/lib/actions/product"; // আপনার ফোল্ডার স্ট্রাকচার অনুযায়ী পাথ দিয়ে নিন
+import { updateProduct, restoreProduct } from "@/lib/actions/product";
+import { friendlyError } from "@/lib/friendly-error";
 
 const columns = [
   { id: "name", name: "Product Info" },
@@ -18,12 +19,37 @@ const columns = [
 
 interface ProductTableProps {
   initialProducts: ProductData[];
+  notice?: string;
 }
 
-export default function ProductTable({ initialProducts }: ProductTableProps) {
+const NOTICES: Record<string, string> = {
+  archived: "Product archived — shop theke hide kora hoyeche, order history thik ache. Niche theke Restore korte parben.",
+  deleted: "Product deleted successfully.",
+};
+
+export default function ProductTable({ initialProducts, notice }: ProductTableProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [products, setProducts] = useState(initialProducts);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [message, setMessage] = useState(notice ? NOTICES[notice] ?? "" : "");
+  const [error, setError] = useState("");
+
+  const handleRestore = async (product: ProductData) => {
+    if (!product.id || restoringId) return;
+    setRestoringId(product.id);
+    setError("");
+    const res = await restoreProduct(product.id);
+    if (res.success) {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? { ...p, isAvailable: true } : p))
+      );
+      setMessage(res.message ?? "Product restored.");
+    } else {
+      setError(friendlyError(res.message, "Product restore kora jayni. Abar try korun."));
+    }
+    setRestoringId(null);
+  };
 
   const handleFeatureToggle = async (product: ProductData) => {
     if (!product.id) return;
@@ -41,13 +67,13 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
     return (products || []).filter((product) => {
       const query = searchQuery.toLowerCase();
       return (
-        product.name.toLowerCase().includes(query) ||
-        product.category.toLowerCase().includes(query) ||
-        product.sku.toLowerCase().includes(query) ||
-        (product.brand && product.brand.toLowerCase().includes(query))
+        (product.name ?? '').toLowerCase().includes(query) ||
+        (product.category ?? '').toLowerCase().includes(query) ||
+        (product.sku ?? '').toLowerCase().includes(query) ||
+        !!(product.brand && product.brand.toLowerCase().includes(query))
       );
     });
-  }, [initialProducts, searchQuery]);
+  }, [products, searchQuery]);
 
   return (
     <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
@@ -73,6 +99,15 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
           </Button>
         </Link>
       </div>
+
+      {message && (
+        <p role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+          <CheckCircle2 className="h-4 w-4 shrink-0" /> {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
+      )}
 
       {/* Main Table Card */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -116,10 +151,11 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                   {(product) => {
                     const stock = product.stock ?? 0;
                     const isOutOfStock = stock <= 0;
+                    const isArchived = product.isAvailable === false;
 
                     return (
                       <Table.Row
-                        key={product.sku}
+                        key={product.id ?? product.sku ?? product.name}
                         className="hover:bg-emerald-50/30 transition-colors"
                       >
                         {/* 1. Product Name, Brand & SKU */}
@@ -134,7 +170,12 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                                   {product.brand}
                                 </span>
                               )}
-                              <span>SKU: {product.sku}</span>
+                              <span>SKU: {product.sku ?? '—'}</span>
+                              {isArchived && (
+                                <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                                  Archived
+                                </span>
+                              )}
                             </div>
                           </div>
                         </Table.Cell>
@@ -150,15 +191,15 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                             {product.discountPrice ? (
                               <>
                                 <span className="font-semibold text-emerald-600 text-sm">
-                                  ${product.discountPrice}
+                                  ৳{product.discountPrice}
                                 </span>
                                 <span className="text-xs text-gray-400 line-through">
-                                  ${product.price}
+                                  ৳{product.price}
                                 </span>
                               </>
                             ) : (
                               <span className="font-semibold text-gray-900 text-sm">
-                                ${product.price}
+                                ৳{product.price}
                               </span>
                             )}
                           </div>
@@ -168,12 +209,14 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                         <Table.Cell className="py-4 px-6">
                           <div className="flex items-center gap-2">
                             <Chip
-                              color={isOutOfStock ? "danger" : stock < 5 ? "warning" : "success"}
+                              color={isArchived ? "default" : isOutOfStock ? "danger" : stock < 5 ? "warning" : "success"}
                               size="sm"
                               variant="soft"
                               className="font-semibold"
                             >
-                              {isOutOfStock
+                              {isArchived
+                                ? "Archived (hidden)"
+                                : isOutOfStock
                                 ? "Out of Stock"
                                 : stock < 5
                                 ? `Low Stock (${stock})`
@@ -219,6 +262,18 @@ export default function ProductTable({ initialProducts }: ProductTableProps) {
                                 <Edit3 className="w-4 h-4" />
                               </button>
                             </Link>
+                            {isArchived && (
+                              <button
+                                type="button"
+                                title="Restore to shop"
+                                onClick={() => handleRestore(product)}
+                                disabled={restoringId === product.id}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-60"
+                              >
+                                <ArchiveRestore className="w-3.5 h-3.5" />
+                                {restoringId === product.id ? "Restoring…" : "Restore"}
+                              </button>
+                            )}
                             <Link href={`/dashboard/admin/manage-product/${product.id}/delete`}>
                               <button
                                 title="Delete"

@@ -1,11 +1,6 @@
-import React from 'react';
+import { redirect } from 'next/navigation';
 
-const BuyProduct = () => {
-    return (
-        <div>
-            
-        </div>
-    );
-};
-
-export default BuyProduct;
+// Legacy blank page — send people to their order tracking instead.
+export default function OrderPage() {
+  redirect('/dashboard/user/orders');
+}

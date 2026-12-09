@@ -65,7 +65,7 @@ export default async function WishlistPage() {
 
                 <div className="relative h-44 bg-gray-100 overflow-hidden">
                   {image ? (
-                    <Image src={image} alt={product.name} fill unoptimized className="object-cover" />
+                    <Image src={image} alt={product.name} fill unoptimized loading="lazy" sizes="(max-width: 640px) 100vw, 33vw" className="object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center">
                       <Package className="w-8 h-8 text-gray-300" />

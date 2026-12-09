@@ -1,44 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { getFlashSaleProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
 import Link from 'next/link';
 import FlashSaleTimer from './FlashSaleTimer';
-import Spinner from './ui/Spinner';
 
-export function FlashSaleSection() {
-  const [products, setProducts] = useState<ProductData[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadFlashSale = async () => {
-      try {
-        const data = (await getFlashSaleProducts()) || [];
-        setProducts(data);
-      } catch {
-        setProducts([]);
-      }
-      setLoading(false);
-    };
-    loadFlashSale();
-  }, []);
-
-  if (loading) {
-    return (
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-red-500">Limited Time</p>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">⚡ Flash Sale</h2>
-        </div>
-        <div className="flex items-center justify-center py-20">
-          <Spinner size="lg" color="emerald" />
-        </div>
-      </section>
-    );
-  }
-
+// Flash-sale items are derived server-side from the home product fetch.
+export function FlashSaleSection({ products }: { products: ProductData[] }) {
   if (products.length === 0) return null;
 
   const earliest = products
@@ -81,7 +49,7 @@ export function FlashSaleSection() {
               <div className="relative h-44 overflow-hidden bg-slate-100">
                 {image ? (
                   <Image
-                    src={image} alt={product.name} fill unoptimized
+                    src={image} alt={product.name} fill unoptimized loading="lazy"
                     sizes="(max-width: 640px) 50vw, 25vw"
                     className="object-cover transition duration-300 group-hover:scale-105"
                   />

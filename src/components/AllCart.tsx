@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Trash2, ShoppingBag, ArrowRight, Loader2, Plus, Minus } from 'lucide-react';
+import { Trash2, ShoppingBag, ArrowRight, Loader2, Plus, Minus, Package } from 'lucide-react';
 import { addToCartAction, removeFromCartAction } from '@/lib/actions/cart';
 import { useSession } from '@/lib/auth-client';
 import {
@@ -16,6 +16,8 @@ import {
 } from '@/lib/guest-cart';
 import { syncCartAction } from '@/lib/actions/cart';
 import { CartData, CartItem } from '@/types';
+import { ADMIN_NOTICE } from '@/lib/role-client';
+import { friendlyError } from '@/lib/friendly-error';
 
 type DisplayItem = {
   id: string;
@@ -105,7 +107,7 @@ export default function CartView({ serverCart }: CartViewProps) {
           product: i.product,
         })));
       } else {
-        alert(res.message || 'Failed to remove item.');
+        alert(friendlyError(res.message, 'Failed to remove item.'));
       }
     } catch {
       alert('Something went wrong.');
@@ -138,7 +140,7 @@ export default function CartView({ serverCart }: CartViewProps) {
           product: i.product,
         })));
       } else {
-        alert(res.message || 'Failed to update quantity.');
+        alert(friendlyError(res.message, 'Failed to update quantity.'));
       }
     } catch {
       alert('Something went wrong.');
@@ -215,12 +217,21 @@ export default function CartView({ serverCart }: CartViewProps) {
               >
                 <div className="flex items-center gap-4 w-full sm:w-auto">
                   <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 flex-shrink-0">
-                    <Image
-                      src={product.images?.[0] || '/placeholder.png'}
-                      alt={product.name}
-                      fill
-                      className="object-cover"
-                    />
+                    {product.images?.[0] ? (
+                      <Image
+                        src={product.images[0]}
+                        alt={product.name}
+                        fill
+                        unoptimized
+                        loading="lazy"
+                        sizes="80px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <Package className="h-7 w-7 text-gray-300" />
+                      </div>
+                    )}
                   </div>
                   <div>
                     <h3 className="font-semibold text-gray-900 line-clamp-1">{product.name}</h3>
@@ -289,7 +300,7 @@ export default function CartView({ serverCart }: CartViewProps) {
 
           {session?.user && (session.user as any).role === 'admin' ? (
             <div className="text-center text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-              Admin account দিয়ে checkout করা যাবে না।
+              {ADMIN_NOTICE}
             </div>
           ) : session?.user ? (
             <Link

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { User, Mail, Phone, MapPin, Image as ImageIcon, Lock, Package, Heart, Save, Loader2 } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Image as ImageIcon, Lock, Package, Heart, Save, Loader2, Wrench, RefreshCw } from 'lucide-react';
 import { useSession, authClient } from '@/lib/auth-client';
 import { getProfileAction, updateProfileAction } from '@/lib/actions/profile';
+import { friendlyError } from '@/lib/friendly-error';
 
 const EXTRAS_KEY = 'mv_profile_extras';
 
@@ -66,7 +67,7 @@ export default function ProfilePage() {
       await authClient.updateUser({ name: name.trim(), image: image.trim() || undefined }).catch(() => {});
       setMessage({ ok: true, text: 'Profile updated successfully.' });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : 'Could not update profile.' });
+      setMessage({ ok: false, text: friendlyError(err, 'Could not update profile.') });
     } finally { setSaving(false); }
   };
 
@@ -80,7 +81,7 @@ export default function ProfilePage() {
       setCurrentPassword(''); setNewPassword('');
       setPwMessage({ ok: true, text: 'Password changed successfully.' });
     } catch (err) {
-      setPwMessage({ ok: false, text: err instanceof Error ? err.message : 'Could not change password. Google sign-in accounts may not have a password.' });
+      setPwMessage({ ok: false, text: friendlyError(err, 'Could not change password. Google sign-in accounts may not have a password.') });
     } finally { setPwSaving(false); }
   };
 
@@ -99,6 +100,12 @@ export default function ProfilePage() {
         </Link>
         <Link href="/dashboard/user/wishlist" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700">
           <Heart className="h-4 w-4 text-emerald-600" /> My Wishlist
+        </Link>
+        <Link href="/dashboard/user/repairs" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700">
+          <Wrench className="h-4 w-4 text-emerald-600" /> My Repairs
+        </Link>
+        <Link href="/dashboard/user/trade-ins" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700">
+          <RefreshCw className="h-4 w-4 text-emerald-600" /> My Trade-Ins
         </Link>
       </div>
 

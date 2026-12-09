@@ -1,8 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
+import AdminRedirect from '@/components/AdminRedirect';
+import { friendlyError } from '@/lib/friendly-error';
+import { createTradeInAction } from '@/lib/actions/service';
+import { useSession } from '@/lib/auth-client';
+import { isValidBdPhone, BD_PHONE_ERROR } from '@/lib/phone';
 
 const CONDITIONS = [
   { value: 'excellent', label: 'Excellent — Like new, no scratches' },
@@ -17,6 +22,15 @@ interface EstimateResult {
 }
 
 export default function TradeInPage() {
+  return (
+    <AdminRedirect>
+      <TradeInForm />
+    </AdminRedirect>
+  );
+}
+
+function TradeInForm() {
+  const { data: session } = useSession();
   const [form, setForm] = useState({
     name: '', phone: '', oldModel: '', condition: '', expectedPrice: '',
   });
@@ -24,24 +38,26 @@ export default function TradeInPage() {
   const [estimate, setEstimate]   = useState<EstimateResult | null>(null);
   const [error, setError]         = useState('');
 
+  useEffect(() => {
+    if (session?.user?.name) {
+      setForm((prev) => (prev.name ? prev : { ...prev, name: session.user.name ?? '' }));
+    }
+  }, [session?.user?.name]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidBdPhone(form.phone)) { setError(BD_PHONE_ERROR); return; }
     setLoading(true); setError(''); setEstimate(null);
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-      const res = await fetch(`${baseUrl}/api/trade-ins`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, expectedPrice: parseFloat(form.expectedPrice) }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.message ?? 'Request failed.'); }
+      // Server action forwards x-user-id + x-session-token when signed in.
+      const res = await createTradeInAction({ ...form, expectedPrice: parseFloat(form.expectedPrice) });
+      if (!res.success || !res.data) { setError(friendlyError(res.message, 'Request failed. Abar try korun.')); }
       else {
-        setEstimate({ estimateMin: data.data.estimateMin, estimateMax: data.data.estimateMax });
+        setEstimate({ estimateMin: res.data.estimateMin, estimateMax: res.data.estimateMax });
       }
     } catch { setError('Something went wrong. Please try again.'); }
     setLoading(false);

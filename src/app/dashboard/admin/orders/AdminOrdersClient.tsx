@@ -1,12 +1,27 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Order } from '@/types';
 import { updateOrderStatusAction } from '@/lib/actions/order';
-import { Package, ChevronDown, Search } from 'lucide-react';
+import { friendlyError } from '@/lib/friendly-error';
+import { Package, ChevronDown, Search, CheckCircle2, XCircle } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
 
 const STATUSES = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'PREORDER'];
+
+// Mirrors the server transition rules — the old free-form dropdown let
+// admins pick e.g. PENDING -> DELIVERED, which the API rejects, and the
+// failure was silently swallowed so fulfilment looked broken.
+const NEXT_STATUS: Record<string, { status: string; label: string } | undefined> = {
+  PREORDER:  { status: 'PENDING',   label: 'Confirm as Pending' },
+  PENDING:   { status: 'CONFIRMED', label: 'Confirm Order' },
+  CONFIRMED: { status: 'PACKED',    label: 'Mark Packed' },
+  PACKED:    { status: 'SHIPPED',   label: 'Mark Shipped' },
+  SHIPPED:   { status: 'DELIVERED', label: 'Mark Delivered' },
+};
+// SHIPPED/DELIVERED/CANCELLED cannot be cancelled (server rule).
+const CANCELLABLE = new Set(['PREORDER', 'PENDING', 'CONFIRMED', 'PACKED']);
 
 const statusColor: Record<string, string> = {
   PENDING:   'bg-amber-100 text-amber-700',
@@ -18,9 +33,18 @@ const statusColor: Record<string, string> = {
   PREORDER:  'bg-purple-100 text-purple-700',
 };
 
-export default function AdminOrdersClient({ initialOrders }: { initialOrders: Order[] }) {
+export default function AdminOrdersClient({
+  initialOrders,
+  loadError,
+}: {
+  initialOrders: Order[];
+  loadError?: string;
+}) {
+  const router = useRouter();
   const [orders, setOrders] = useState(initialOrders);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [error, setError] = useState(loadError ? friendlyError(loadError, 'Orders load kora jayni. Page refresh korun.') : '');
+  const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
 
@@ -33,15 +57,43 @@ export default function AdminOrdersClient({ initialOrders }: { initialOrders: Or
     return matchSearch && matchStatus;
   });
 
-  const handleStatusChange = async (orderId: string, newStatus: string) => {
-    setUpdatingId(orderId);
-    const res = await updateOrderStatusAction(orderId, newStatus);
-    if (res.success && res.data) {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, orderStatus: newStatus } : o))
-      );
+  const handleStatusChange = async (order: Order, newStatus: string) => {
+    if (updatingId) return;
+    if (
+      newStatus === 'CANCELLED' &&
+      !window.confirm(
+        `Order #${order.id.slice(-8).toUpperCase()} cancel korte chan? Stock ferot deya hobe.`,
+      )
+    ) {
+      return;
     }
-    setUpdatingId(null);
+    setUpdatingId(order.id);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await updateOrderStatusAction(order.id, newStatus);
+      if (!res.success) {
+        setError(
+          friendlyError(
+            res.message,
+            `Order status ${newStatus}-e update kora jayni. Page refresh kore abar try korun.`,
+          ),
+        );
+        return;
+      }
+      const updatedStatus = res.data?.orderStatus ?? newStatus;
+      setOrders((prev) =>
+        prev.map((o) => (o.id === order.id ? { ...o, orderStatus: updatedStatus } : o)),
+      );
+      setSuccess(
+        `Order #${order.id.slice(-8).toUpperCase()} ekhon ${updatedStatus}.`,
+      );
+      router.refresh();
+    } catch (err) {
+      setError(friendlyError(err, 'Order status update kora jayni. Abar try korun.'));
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   return (
@@ -53,6 +105,17 @@ export default function AdminOrdersClient({ initialOrders }: { initialOrders: Or
           <p className="text-sm text-gray-500 mt-1">{orders.length} total orders</p>
         </div>
       </div>
+
+      {error && (
+        <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      {success && (
+        <p role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+          <CheckCircle2 className="h-4 w-4 shrink-0" /> {success}
+        </p>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -137,25 +200,44 @@ export default function AdminOrdersClient({ initialOrders }: { initialOrders: Or
                       {new Date(order.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="px-4 py-3.5">
-                      {updatingId === order.id ? (
-                        <div className="flex items-center gap-2">
-                          <Spinner size="sm" color="emerald" />
-                          <span className="text-xs text-gray-400">Updating…</span>
-                        </div>
-                      ) : (
-                        <div className="relative">
-                          <select
-                            value={order.orderStatus}
-                            onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                            className={`pl-2.5 pr-7 py-1.5 rounded-lg text-[11px] font-semibold border-0 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${statusColor[order.orderStatus] ?? 'bg-gray-100 text-gray-600'}`}
-                          >
-                            {STATUSES.map((s) => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
-                          <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none opacity-60" />
-                        </div>
-                      )}
+                      <div className="flex min-w-[150px] flex-col items-start gap-2">
+                        <span className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${statusColor[order.orderStatus] ?? 'bg-gray-100 text-gray-600'}`}>
+                          {order.orderStatus}
+                        </span>
+                        {updatingId === order.id ? (
+                          <span className="flex items-center gap-2 text-xs text-gray-400">
+                            <Spinner size="sm" color="emerald" /> Updating…
+                          </span>
+                        ) : (
+                          <span className="flex flex-wrap gap-1.5">
+                            {NEXT_STATUS[order.orderStatus] && (
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() =>
+                                  handleStatusChange(order, NEXT_STATUS[order.orderStatus]!.status)
+                                }
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {NEXT_STATUS[order.orderStatus]!.label}
+                              </button>
+                            )}
+                            {CANCELLABLE.has(order.orderStatus) && (
+                              <button
+                                type="button"
+                                disabled={!!updatingId}
+                                onClick={() => handleStatusChange(order, 'CANCELLED')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <XCircle className="h-3 w-3" /> Cancel
+                              </button>
+                            )}
+                            {!NEXT_STATUS[order.orderStatus] && !CANCELLABLE.has(order.orderStatus) && (
+                              <span className="text-[11px] text-gray-400">Final status</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

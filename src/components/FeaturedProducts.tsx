@@ -71,7 +71,7 @@ export default function FeaturedProducts() {
               {/* Image */}
               <div className="relative h-44 overflow-hidden bg-gray-50">
                 {image ? (
-                  <Image src={image} alt={product.name} fill unoptimized
+                  <Image src={image} alt={product.name} fill unoptimized loading="lazy"
                     sizes="(max-width: 640px) 50vw, 25vw"
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />

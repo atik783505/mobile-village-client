@@ -100,7 +100,7 @@ export default function ReportsPage() {
                 <span className="text-sm font-bold text-gray-400 w-5">{idx + 1}</span>
                 <div className="w-10 h-10 rounded-xl bg-gray-100 overflow-hidden shrink-0">
                   {p.images?.[0] ? (
-                    <Image src={p.images[0]} alt={p.name} width={40} height={40} className="w-full h-full object-cover" unoptimized />
+                    <Image src={p.images[0]} alt={p.name} width={40} height={40} loading="lazy" className="w-full h-full object-cover" unoptimized />
                   ) : <div className="w-full h-full" />}
                 </div>
                 <div className="flex-1 min-w-0">

@@ -23,6 +23,10 @@ export function getGuestCart(): GuestCartItem[] {
   }
 }
 
+function notifyCartChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('mv-cart-changed'));
+}
+
 export function addToGuestCart(
   productId: string,
   quantity: number,
@@ -37,11 +41,13 @@ export function addToGuestCart(
     items.push({ productId, quantity, product: productDetails });
   }
   localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+  notifyCartChanged();
 }
 
 export function removeFromGuestCart(productId: string): void {
   const items = getGuestCart().filter((i) => i.productId !== productId);
   localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+  notifyCartChanged();
 }
 
 export function updateGuestCartQuantity(productId: string, quantity: number): void {
@@ -59,6 +65,7 @@ export function updateGuestCartQuantity(productId: string, quantity: number): vo
 
 export function clearGuestCart(): void {
   localStorage.removeItem(GUEST_CART_KEY);
+  notifyCartChanged();
 }
 
 export function getGuestCartCount(): number {

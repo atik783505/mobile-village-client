@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,11 @@ import { createOrderAction, createGuestOrderAction } from '@/lib/actions/order';
 import { CartData, CartItem } from '@/types';
 import Spinner from '@/components/ui/Spinner';
 import { Package, ShoppingBag, CheckCircle2, MapPin, Phone, User, CreditCard } from 'lucide-react';
+import { ADMIN_NOTICE } from '@/lib/role-client';
+import { friendlyError } from '@/lib/friendly-error';
+import { syncCartAction } from '@/lib/actions/cart';
+import { getCartAction } from '@/lib/api/cart';
+import { isValidBdPhone, BD_PHONE_ERROR } from '@/lib/phone';
 
 type DisplayItem = {
   productId: string;
@@ -43,32 +48,72 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     couponCode: '',
     deliveryArea: 'INSIDE_DHAKA',
   });
-  const [couponStatus, setCouponStatus] = useState<{ ok: boolean; msg: string; discountAmount: number } | null>(null);
+  const [couponStatus, setCouponStatus] = useState<{ ok: boolean; msg: string; discountAmount: number; code: string; subtotal: number } | null>(null);
+  const syncAttempted = useRef(false);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
 
-  // Load items — logged-in: server cart, guest: localStorage
+  const toDisplay = (cart: CartData | null): DisplayItem[] =>
+    (cart?.items ?? [])
+      .filter((i: CartItem) => i.product != null)
+      .map((i: CartItem) => ({
+        productId: i.product.id,
+        quantity: i.quantity,
+        name: i.product.name,
+        price: i.product.price,
+        discountPrice: i.product.discountPrice,
+        image: i.product.images?.[0],
+      }));
+
+  // Load items — logged-in: server cart (after syncing any guest cart),
+  // guest: localStorage. Also prefill phone/address from profile extras.
   useEffect(() => {
     if (isPending) return;
+    let cancelled = false;
+
+    try {
+      const extras = JSON.parse(localStorage.getItem('mv_profile_extras') || '{}');
+      if (extras.phone || extras.address) {
+        setForm((prev) => ({
+          ...prev,
+          phone: prev.phone || extras.phone || '',
+          shippingAddress: prev.shippingAddress || extras.address || '',
+        }));
+      }
+    } catch { /* ignore */ }
 
     if (session?.user) {
-      if (serverCart && serverCart.items.length > 0) {
-        // Server থেকে cart এসেছে
-        setItems(
-          serverCart.items
-            .filter((i: CartItem) => i.product != null)
-            .map((i: CartItem) => ({
-              productId: i.product.id,
-              quantity: i.quantity,
-              name: i.product.name,
-              price: i.product.price,
-              discountPrice: i.product.discountPrice,
-              image: i.product.images?.[0],
-            }))
-        );
+      setForm((prev) => ({ ...prev, customerName: prev.customerName || session.user.name || '' }));
+      const guestItems = getGuestCartForSync();
+      if (guestItems.length > 0 && !syncAttempted.current) {
+        // Arrived at checkout signed-in with a guest cart (e.g. signed in
+        // from the checkout nudge) — merge it into the DB cart first,
+        // otherwise those items would silently be left out of the order.
+        syncAttempted.current = true;
+        (async () => {
+          const res = await syncCartAction(guestItems);
+          if (cancelled) return;
+          if (res.success) {
+            clearGuestCart();
+            const fresh = await getCartAction();
+            if (cancelled) return;
+            setItems(toDisplay(fresh.success ? (fresh.data as CartData) : serverCart));
+          } else {
+            // Keep guest items visible and let submit retry the sync.
+            setError('Your guest cart could not be merged yet. We will retry when you place the order.');
+            const merged = toDisplay(serverCart);
+            for (const g of getGuestCart()) {
+              if (!merged.some((m) => m.productId === g.productId)) {
+                merged.push({ productId: g.productId, quantity: g.quantity, name: g.product.name,
+                  price: g.product.price, discountPrice: g.product.discountPrice, image: g.product.images?.[0] });
+              }
+            }
+            setItems(merged);
+          }
+          setReady(true);
+        })();
+        return () => { cancelled = true; };
       }
-      // serverCart null বা empty হলেও items [] — server createOrder call করলে
-      // server নিজেই DB cart পড়বে, আলাদা items পাঠাতে হয় না
-      setForm((prev) => ({ ...prev, customerName: session.user.name ?? '' }));
+      setItems(toDisplay(serverCart));
     } else {
       // Guest — localStorage theke poro
       const guestItems = getGuestCart();
@@ -84,6 +129,8 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       );
     }
     setReady(true);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, isPending, serverCart]);
 
   const subtotal = items.reduce((sum, i) => {
@@ -92,6 +139,15 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
   const shippingFee = subtotal > 0 ? (form.deliveryArea === 'OUTSIDE_DHAKA' ? 120 : 60) : 0;
   const discount    = couponStatus?.ok ? couponStatus.discountAmount : 0;
   const total       = subtotal + shippingFee - discount;
+
+  // An applied discount is only valid for the exact code + subtotal it was
+  // validated against; any item change clears it (re-apply to revalidate).
+  useEffect(() => {
+    if (couponStatus?.ok && couponStatus.subtotal !== subtotal) {
+      setCouponStatus(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
 
   const applyCoupon = async () => {
     if (!form.couponCode.trim()) return;
@@ -105,28 +161,40 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setCouponStatus({ ok: true, msg: `${data.data.discountPct}% off applied!`, discountAmount: data.data.discountAmount });
+        setCouponStatus({ ok: true, msg: `${data.data.discountPct}% off applied!`, discountAmount: data.data.discountAmount, code: form.couponCode.trim(), subtotal });
       } else {
-        setCouponStatus({ ok: false, msg: data.message ?? 'Invalid coupon.', discountAmount: 0 });
+        setCouponStatus({ ok: false, msg: friendlyError(data.message, 'Invalid coupon.'), discountAmount: 0, code: form.couponCode.trim(), subtotal });
       }
     } catch {
-      setCouponStatus({ ok: false, msg: 'Failed to validate coupon.', discountAmount: 0 });
+      setCouponStatus({ ok: false, msg: 'Failed to validate coupon.', discountAmount: 0, code: form.couponCode.trim(), subtotal });
     }
     setApplyingCoupon(false);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    if (e.target.name === 'couponCode') setCouponStatus(null);
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
+
+  // Only a coupon that was validated for this exact code is sent.
+  const validCouponCode =
+    couponStatus?.ok && couponStatus.code === form.couponCode.trim() && form.couponCode.trim()
+      ? form.couponCode.trim()
+      : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    // Guest user এর cart empty হলে block
-    if (!session?.user && items.length === 0) {
+    if (items.length === 0) {
       setError('Your cart is empty.');
+      setLoading(false);
+      return;
+    }
+
+    if (!isValidBdPhone(form.phone)) {
+      setError(BD_PHONE_ERROR);
       setLoading(false);
       return;
     }
@@ -141,12 +209,24 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     let res;
 
     if (session?.user) {
+      // Retry guest-cart merge if it failed on arrival; never place an
+      // order that silently drops guest items.
+      const pendingGuest = getGuestCartForSync();
+      if (pendingGuest.length > 0) {
+        const sync = await syncCartAction(pendingGuest);
+        if (!sync.success) {
+          setError('Your guest cart could not be merged. Please try again.');
+          setLoading(false);
+          return;
+        }
+        clearGuestCart();
+      }
       // Logged-in: server DB cart theke order — items পাঠাতে হয় না
       res = await createOrderAction({
         shippingAddress: form.shippingAddress,
         phone: form.phone,
         paymentMethod: 'COD',
-        couponCode: form.couponCode || undefined,
+        couponCode: validCouponCode,
         deliveryArea: form.deliveryArea as 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA',
       } as any);
     } else {
@@ -162,7 +242,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
         shippingAddress: form.shippingAddress,
         phone: form.phone,
         paymentMethod: 'COD',
-        couponCode: form.couponCode || undefined,
+        couponCode: validCouponCode,
         deliveryArea: form.deliveryArea as 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA',
         items: guestItems,
       } as any);
@@ -171,14 +251,19 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     setLoading(false);
 
     if (!res.success) {
-      setError(res.message ?? 'Order failed. Please try again.');
+      setError(friendlyError(res.message, 'Order failed. Please try again.'));
       return;
     }
 
-    // Success — guest cart clear koro
+    // Success — guest cart clear koro; remember phone/address for next time
     if (!session?.user) {
       clearGuestCart();
     }
+    try {
+      localStorage.setItem('mv_profile_extras', JSON.stringify({
+        phone: form.phone.trim(), address: form.shippingAddress.trim(),
+      }));
+    } catch { /* ignore */ }
 
     setPlacedOrder({
       id: (res.data as any)?.id ?? '',
@@ -202,11 +287,9 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center max-w-md w-full">
           <p className="text-sm font-semibold text-gray-700 mb-2">Admin Account</p>
-          <p className="text-sm text-gray-500 mb-6">
-            Admin account দিয়ে purchase করা যাবে না। Customer account দিয়ে login করুন।
-          </p>
-          <Link href="/allproduct" className="text-sm font-medium text-emerald-600 hover:underline">
-            ← Browse Products
+          <p className="text-sm text-gray-500 mb-6">{ADMIN_NOTICE}</p>
+          <Link href="/dashboard" className="text-sm font-medium text-emerald-600 hover:underline">
+            Go to Admin Dashboard →
           </Link>
         </div>
       </div>
@@ -292,7 +375,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
     );
   }
 
-  if (items.length === 0 && !session?.user) {
+  if (items.length === 0) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 text-center">
         <ShoppingBag className="w-12 h-12 text-gray-300 mb-3" />
@@ -354,6 +437,8 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                   value={form.phone}
                   onChange={handleChange}
                   required
+                  inputMode="tel"
+                  autoComplete="tel"
                   placeholder="01XXXXXXXXX"
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                 />
@@ -477,6 +562,7 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
                             alt={item.name}
                             width={48}
                             height={48}
+                            loading="lazy"
                             className="w-full h-full object-cover"
                             unoptimized
                           />

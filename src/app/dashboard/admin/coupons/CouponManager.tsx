@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Plus, Trash2, ToggleLeft, ToggleRight, Tag } from 'lucide-react';
 import { createCouponAction, deleteCouponAction, updateCouponAction, CouponData } from '@/lib/actions/coupon';
 import Spinner from '@/components/ui/Spinner';
+import { friendlyError } from '@/lib/friendly-error';
 
 export default function CouponManager({ initialCoupons }: { initialCoupons: CouponData[] }) {
   const [coupons, setCoupons] = useState(initialCoupons);
@@ -34,7 +35,7 @@ export default function CouponManager({ initialCoupons }: { initialCoupons: Coup
       setCoupons((prev) => [res.data as CouponData, ...prev]);
       setShowForm(false);
       setForm({ code: '', discountPct: '', minOrderAmt: '', expiresAt: '', usageLimit: '', isActive: true });
-    } else { setError(res.message ?? 'Failed to create coupon.'); }
+    } else { setError(friendlyError(res.message, 'Failed to create coupon.')); }
     setLoading(false);
   };
 

@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { friendlyError } from "@/lib/friendly-error";
 
 // Server-side only — NEXT_PUBLIC_ ছাড়া, শুধু server action এ কাজ করে
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
@@ -29,9 +30,10 @@ export const serverFetch = async (path: string) => {
   });
 
   if (!res.ok) {
-    let message = `Fetch failed: ${res.status}`;
+    let message = '';
     try { const body = await res.json(); if (body?.message) message = body.message; } catch {}
-    throw new Error(message);
+    // Never let raw Prisma/DB/internal errors reach the UI.
+    throw new Error(friendlyError(message));
   }
 
   return res.json();
@@ -52,9 +54,9 @@ export const serverMutation = async (
   });
 
   if (!res.ok) {
-    let message = `Mutation failed: ${res.status}`;
+    let message = '';
     try { const body = await res.json(); if (body?.message) message = body.message; } catch {}
-    throw new Error(message);
+    throw new Error(friendlyError(message));
   }
 
   return res.json();
@@ -75,9 +77,9 @@ export const guestMutation = async (
   });
 
   if (!res.ok) {
-    let message = `Request failed: ${res.status}`;
+    let message = '';
     try { const body = await res.json(); if (body?.message) message = body.message; } catch {}
-    throw new Error(message);
+    throw new Error(friendlyError(message));
   }
 
   return res.json();

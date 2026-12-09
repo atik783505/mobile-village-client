@@ -1,21 +1,29 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { authClient, signIn } from "@/lib/auth-client";
+import { authClient, signIn, useSession } from "@/lib/auth-client";
+import { sanitizeCallbackUrl } from "@/lib/safe-callback";
 import Spinner from "@/components/ui/Spinner";
+import { friendlyError } from "@/lib/friendly-error";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/";
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const { data: session, isPending: sessionPending } = useSession();
+
+  // Already signed in — no reason to show the form again.
+  useEffect(() => {
+    if (!sessionPending && session?.user) router.replace(callbackUrl);
+  }, [sessionPending, session?.user, callbackUrl, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,7 +34,7 @@ function SignInForm() {
 
     if (signInError) {
       setLoading(false);
-      setError(signInError.message ?? "Sign in failed. Please try again.");
+      setError(friendlyError(signInError.message, "Sign in failed. Please try again."));
       return;
     }
 
@@ -138,7 +146,7 @@ function SignInForm() {
 
         <p className="mt-6 text-center text-sm text-gray-500">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium text-black hover:underline">
+          <Link href={`/register?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="font-medium text-black hover:underline">
             Create one
           </Link>
         </p>

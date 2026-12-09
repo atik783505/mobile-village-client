@@ -1,12 +1,17 @@
+'use client';
+
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useRole } from '@/lib/role-client';
 import { Smartphone } from 'lucide-react';
+import { getCategories } from '@/lib/api/product';
 
 const footerLinks = {
+  // Fallback until live categories load (no empty Earbuds/Chargers links).
   shop: [
     { label: 'All Products', href: '/allproduct' },
     { label: 'Smartphones', href: '/allproduct?category=Smartphone' },
     { label: 'Accessories', href: '/allproduct?category=Accessories' },
-    { label: 'Earbuds & Audio', href: '/allproduct?category=Earbuds' },
     { label: 'Smartwatches', href: '/allproduct?category=Smartwatch' },
   ],
   services: [
@@ -23,6 +28,40 @@ const footerLinks = {
 };
 
 export default function Footer() {
+  const { isAdmin } = useRole();
+  const [shopLinks, setShopLinks] = useState(footerLinks.shop);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCategories()
+      .then((cats) => {
+        if (cancelled || !cats.length) return;
+        setShopLinks([
+          { label: 'All Products', href: '/allproduct' },
+          ...cats.slice(0, 5).map((c) => ({
+            label: c.name,
+            href: `/allproduct?category=${encodeURIComponent(c.name)}`,
+          })),
+        ]);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  // Admins: no customer service/account links, admin shortcuts instead.
+  const services = isAdmin
+    ? [
+        { label: 'Admin Dashboard', href: '/dashboard' },
+        { label: 'Orders & Fulfillment', href: '/dashboard/admin/orders' },
+        { label: 'Manage Products', href: '/dashboard/admin/manage-product' },
+      ]
+    : footerLinks.services;
+  const account = isAdmin
+    ? [
+        { label: 'Customers', href: '/dashboard/admin/customers' },
+        { label: 'Coupons', href: '/dashboard/admin/coupons' },
+        { label: 'Sales Report', href: '/dashboard/admin/reports' },
+      ]
+    : footerLinks.account;
   return (
     <footer className="bg-gray-900 text-gray-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
@@ -50,7 +89,7 @@ export default function Footer() {
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Shop</h3>
             <ul className="space-y-2.5">
-              {footerLinks.shop.map((l) => (
+              {shopLinks.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="text-sm text-gray-400 hover:text-emerald-400 transition-colors">
                     {l.label}
@@ -64,7 +103,7 @@ export default function Footer() {
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Services</h3>
             <ul className="space-y-2.5">
-              {footerLinks.services.map((l) => (
+              {services.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="text-sm text-gray-400 hover:text-emerald-400 transition-colors">
                     {l.label}
@@ -78,7 +117,7 @@ export default function Footer() {
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Account</h3>
             <ul className="space-y-2.5">
-              {footerLinks.account.map((l) => (
+              {account.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="text-sm text-gray-400 hover:text-emerald-400 transition-colors">
                     {l.label}

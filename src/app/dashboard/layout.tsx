@@ -25,9 +25,8 @@ export default async function DashboardLayout({
   const user = session.user as typeof session.user & { role?: string };
   const role = user.role ?? 'user';
 
-  // /dashboard/admin/* routes — admin role ছাড়া block
-  const reqHeaders = await headers();
-  const referer = reqHeaders.get('x-invoke-path') ?? '';
+  // Role guards live in admin/layout.tsx (admin only) and
+  // user/layout.tsx (customer only, admins redirected to /dashboard).
 
   return (
     <div

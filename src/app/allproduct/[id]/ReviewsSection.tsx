@@ -6,6 +6,8 @@ import { Star } from 'lucide-react';
 import type { ReviewData } from '@/types';
 import Spinner from '@/components/ui/Spinner';
 import { addReviewAction } from '@/lib/actions/product';
+import { ADMIN_NOTICE } from '@/lib/role-client';
+import { friendlyError } from '@/lib/friendly-error';
 
 function Stars({ rating, interactive = false, onRate }: { rating: number; interactive?: boolean; onRate?: (n: number) => void }) {
   return (
@@ -47,7 +49,7 @@ export default function ReviewsSection({
 
     try {
       const res = await addReviewAction(productId, rating, comment || undefined);
-      if (!res.success || !res.data) { setError(res.message ?? 'Failed.'); }
+      if (!res.success || !res.data) { setError(friendlyError(res.message, 'Review submit kora jayni.')); }
       else {
         setList((prev) => {
           const idx = prev.findIndex((r) => r.user.id === user.id);
@@ -76,6 +78,12 @@ export default function ReviewsSection({
           </div>
         )}
       </div>
+
+      {isAdmin && (
+        <p className="rounded-2xl border border-gray-100 bg-white px-5 py-4 text-sm text-gray-500">
+          {ADMIN_NOTICE} Review shudhu customer-ra dite paren.
+        </p>
+      )}
 
       {/* Write review — logged-in non-admin users */}
       {session?.user && !isAdmin && (

@@ -108,7 +108,7 @@ export default async function OrdersPage() {
                           <img
                             src={item.product.images[0]}
                             alt={item.product.name}
-                            className="w-full h-full object-cover"
+                            loading="lazy" className="w-full h-full object-cover"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">

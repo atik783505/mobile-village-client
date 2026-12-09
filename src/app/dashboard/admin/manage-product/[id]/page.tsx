@@ -39,9 +39,11 @@ const SingleProduct = async ({ params }: SingleProductProps) => {
           <div className="bg-gray-100 rounded-2xl overflow-hidden shadow-sm border h-80 relative flex items-center justify-center">
             {product.images && product.images.length > 0 ? (
               <Image 
-                src={product.images[0]} 
-                alt={product.name} 
-                fill 
+                src={product.images[0]}
+                alt={product.name}
+                fill
+                unoptimized
+                sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover"
               />
             ) : (

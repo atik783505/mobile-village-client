@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
-import { getAllProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
-import ProductCard, { ProductCardSkeleton } from './ProductCard';
+import { useRole } from '@/lib/role-client';
+import ProductCard from './ProductCard';
 
 function Section({ eyebrow, title, href, products }: { eyebrow: string; title: string; href: string; products: ProductData[] }) {
   if (products.length === 0) return null;
@@ -24,16 +24,9 @@ function Section({ eyebrow, title, href, products }: { eyebrow: string; title: s
   );
 }
 
-export default function HomeProducts() {
-  const [products, setProducts] = useState<ProductData[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    getAllProducts()
-      .then((all) => setProducts((all as ProductData[]) || []))
-      .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
-  }, []);
+// Products come from the single server fetch in app/page.tsx.
+export default function HomeProducts({ products }: { products: ProductData[] }) {
+  const { isAdmin } = useRole();
 
   const { featured, trending, newest, categorySections } = useMemo(() => {
     const available = products.filter((p) => p.isAvailable !== false);
@@ -65,28 +58,18 @@ export default function HomeProducts() {
     return { featured, trending, newest, categorySections };
   }, [products]);
 
-  if (loading) {
-    return (
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6" aria-label="Loading products">
-        <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Hand Picked</p>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">Featured Products</h2></div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0,1,2,3].map((i) => <ProductCardSkeleton key={i} />)}
-        </div>
-      </section>
-    );
-  }
-
   if (products.length === 0) {
     return (
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
           <h2 className="text-xl font-bold text-slate-900">Products are coming soon</h2>
           <p className="mt-2 text-sm text-slate-500">No products are listed yet. Please check back shortly, or book a repair / trade-in.</p>
-          <div className="mt-5 flex justify-center gap-3">
-            <Link href="/repair" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Book a Repair</Link>
-            <Link href="/trade-in" className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-emerald-500">Trade-In</Link>
-          </div>
+          {!isAdmin && (
+            <div className="mt-5 flex justify-center gap-3">
+              <Link href="/repair" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Book a Repair</Link>
+              <Link href="/trade-in" className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-emerald-500">Trade-In</Link>
+            </div>
+          )}
         </div>
       </section>
     );

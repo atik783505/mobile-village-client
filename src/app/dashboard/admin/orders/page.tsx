@@ -7,5 +7,10 @@ export default async function AdminOrdersPage() {
   noStore();
   const res = await getAllOrdersAction();
   const orders: Order[] = res.success ? (res.data ?? []) : [];
-  return <AdminOrdersClient initialOrders={orders} />;
+  return (
+    <AdminOrdersClient
+      initialOrders={orders}
+      loadError={res.success ? undefined : res.message}
+    />
+  );
 }

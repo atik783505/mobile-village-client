@@ -8,9 +8,12 @@ import type { ProductData } from '@/types';
 import { useSession } from '@/lib/auth-client';
 import { addToCartAction } from '@/lib/actions/cart';
 import { addToGuestCart } from '@/lib/guest-cart';
+import { ADMIN_NOTICE } from '@/lib/role-client';
+import WishlistButton from '@/components/WishlistButton';
 
 export default function ProductCard({ product }: { product: ProductData }) {
   const { data: session } = useSession();
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'admin';
   const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle');
   const price = product.discountPrice ?? product.price;
   const hasDiscount = !!product.discountPrice && product.discountPrice < product.price;
@@ -19,7 +22,7 @@ export default function ProductCard({ product }: { product: ProductData }) {
   const out = stock <= 0 && !product.isPreorder;
 
   const add = async () => {
-    if (!product.id || out || state !== 'idle') return;
+    if (!product.id || out || state !== 'idle' || isAdmin) return;
     setState('adding');
     try {
       if (!session?.user) {
@@ -41,9 +44,10 @@ export default function ProductCard({ product }: { product: ProductData }) {
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-      <Link href={`/allproduct/${product.id}`} className="relative block h-44 bg-slate-50">
+      <div className="relative h-44 bg-slate-50">
+      <Link href={`/allproduct/${product.id}`} className="relative block h-full">
         {product.images?.[0] ? (
-          <Image src={product.images[0]} alt={product.name} fill unoptimized
+          <Image src={product.images[0]} alt={product.name} fill unoptimized loading="lazy"
             sizes="(max-width: 640px) 50vw, 25vw"
             className="object-cover transition duration-300 group-hover:scale-105" />
         ) : (
@@ -53,6 +57,12 @@ export default function ProductCard({ product }: { product: ProductData }) {
         {product.isPreorder && <span className="absolute right-2.5 top-2.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Pre-order</span>}
         {out && <div className="absolute inset-0 flex items-center justify-center bg-black/40"><span className="rounded-lg bg-white/90 px-3 py-1 text-xs font-bold text-slate-700">Out of Stock</span></div>}
       </Link>
+      {!isAdmin && (
+        <div className="absolute bottom-2.5 right-2.5 z-10">
+          <WishlistButton productId={product.id ?? ''} productName={product.name} />
+        </div>
+      )}
+      </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">{product.category}</span>
@@ -66,13 +76,20 @@ export default function ProductCard({ product }: { product: ProductData }) {
             <span className="text-base font-extrabold text-slate-900">৳{Number(price).toLocaleString()}</span>
             {hasDiscount && <span className="ml-1.5 text-xs text-slate-400 line-through">৳{Number(product.price).toLocaleString()}</span>}
           </div>
-          <button type="button" onClick={add} disabled={out || state !== 'idle'}
-            aria-label={`Add ${product.name} to cart`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
-            {state === 'adding' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : state === 'added' ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-            {state === 'added' ? 'Added' : 'Add to Cart'}
-          </button>
+          {isAdmin ? (
+            <span title={ADMIN_NOTICE} className="rounded-lg bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-500">
+              Admin account
+            </span>
+          ) : (
+            <button type="button" onClick={add} disabled={out || state !== 'idle'}
+              aria-label={`Add ${product.name} to cart`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+              {state === 'adding' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : state === 'added' ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+              {state === 'added' ? 'Added' : product.isPreorder && stock <= 0 ? 'Pre-order' : 'Add to Cart'}
+            </button>
+          )}
         </div>
+        {isAdmin && <p className="text-[11px] text-slate-400">{ADMIN_NOTICE}</p>}
       </div>
     </article>
   );

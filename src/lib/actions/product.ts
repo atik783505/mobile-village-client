@@ -27,11 +27,37 @@ export const updateProduct = async (id: string, productData: Partial<ProductData
     }
 };
 
+// Server soft-deletes products that have orders (isAvailable=false =
+// archived/hidden, order history kept) and hard-deletes the rest.
+// `data.archived` / `data.isAvailable === false` tells the UI which happened.
 export const deleteProduct = async (id: string): Promise<ActionResponse> => {
     try {
         const res = await serverMutation(`/api/products/${id}`, undefined, 'DELETE');
         revalidatePath('/dashboard/admin/manage-product');
-        return { success: true, message: res.message ?? 'Product deleted successfully.' };
+        revalidatePath('/allproduct');
+        revalidatePath('/');
+        const archived = res.data?.archived === true || res.data?.isAvailable === false;
+        return {
+            success: true,
+            data: { ...(res.data ?? {}), archived },
+            message: res.message ?? (archived
+                ? 'Product archived — shop theke hide kora hoyeche, order history thik ache.'
+                : 'Product deleted successfully.'),
+        };
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Something went wrong';
+        return { success: false, message: errorMessage };
+    }
+};
+
+// Bring an archived product back to the shop.
+export const restoreProduct = async (id: string): Promise<ActionResponse> => {
+    try {
+        const res = await serverMutation(`/api/products/${id}`, { isAvailable: true }, 'PATCH');
+        revalidatePath('/dashboard/admin/manage-product');
+        revalidatePath('/allproduct');
+        revalidatePath('/');
+        return { success: true, data: res.data, message: 'Product restored — abar shop-e dekha jabe.' };
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Something went wrong';
         return { success: false, message: errorMessage };

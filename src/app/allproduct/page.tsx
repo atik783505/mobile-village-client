@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { getAllProducts } from '@/lib/api/product';
 import type { ProductData } from '@/types';
 import Image from 'next/image';
@@ -9,30 +9,52 @@ import ProductFiltersClient from './ProductFiltersClient';
 import PageLoader from '@/components/ui/PageLoader';
 import { useSearchParams } from 'next/navigation';
 
+const PAGE_SIZE = 12;
+
 function AllProductContent() {
   const [products, setProducts] = useState<ProductData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const hasLoaded = useRef(false);
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    let cancelled = false;
     const loadProducts = async () => {
       setLoading(true);
-      const allproducts = (await getAllProducts({
-        search:   searchParams.get('search') ?? undefined,
-        brand:    searchParams.get('brand') ?? undefined,
-        category: searchParams.get('category') ?? undefined,
-        minPrice: searchParams.get('minPrice') ?? undefined,
-        maxPrice: searchParams.get('maxPrice') ?? undefined,
-        inStock:  searchParams.get('inStock') === 'true',
-        sortBy:   searchParams.get('sortBy') as any,
-      })) || [];
-      setProducts(allproducts);
-      setLoading(false);
+      setError('');
+      try {
+        const allproducts = (await getAllProducts({
+          search:   searchParams.get('search') ?? undefined,
+          brand:    searchParams.get('brand') ?? undefined,
+          category: searchParams.get('category') ?? undefined,
+          minPrice: searchParams.get('minPrice') ?? undefined,
+          maxPrice: searchParams.get('maxPrice') ?? undefined,
+          inStock:  searchParams.get('inStock') === 'true',
+          sortBy:   searchParams.get('sortBy') as any,
+        })) || [];
+        if (cancelled) return;
+        setProducts(allproducts);
+        setVisible(PAGE_SIZE);
+      } catch {
+        if (!cancelled) {
+          setProducts([]);
+          setError('Products load kora jayni. Ektu pore abar try korun.');
+        }
+      } finally {
+        if (!cancelled) {
+          hasLoaded.current = true;
+          setLoading(false);
+        }
+      }
     };
     loadProducts();
+    return () => { cancelled = true; };
   }, [searchParams]);
 
-  if (loading) {
+  // Full-page loader only on first load; filter changes keep the grid.
+  if (loading && !hasLoaded.current) {
     return <PageLoader message="Loading products..." />;
   }
 
@@ -51,6 +73,12 @@ function AllProductContent() {
       {/* Filters — client component */}
       <ProductFiltersClient />
 
+      {error && (
+        <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+
       {/* Product grid */}
       {products.length === 0 ? (
         <div className="text-center py-16 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
@@ -58,8 +86,8 @@ function AllProductContent() {
           <p className="text-gray-400 text-xs mt-1">Try adjusting your filters.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {products.map((product) => {
+        <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+          {products.slice(0, visible).map((product) => {
             const stock       = product.stock ?? 0;
             const isOutOfStock = stock <= 0 && !product.isPreorder;
             const isLowStock  = stock > 0 && stock < 5;
@@ -75,8 +103,8 @@ function AllProductContent() {
                     <Image
                       src={mainImage}
                       alt={product.name}
-                      fill unoptimized
-                      sizes="(max-width: 768px) 100vw, 25vw"
+                      fill unoptimized loading="lazy"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
@@ -157,6 +185,21 @@ function AllProductContent() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {visible < products.length && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setVisible((v) => v + PAGE_SIZE)}
+            className="rounded-xl border border-emerald-600 px-6 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+          >
+            Load More Products
+          </button>
+          <p className="text-xs text-gray-400">
+            Showing {Math.min(visible, products.length)} of {products.length}
+          </p>
         </div>
       )}
     </div>
