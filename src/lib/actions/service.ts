@@ -34,7 +34,7 @@ async function run<T>(fn: () => Promise<{ data: T; message?: string; count?: num
   }
 }
 
-export const createRepairAction = (input: RepairInput): Promise<ActionResponse<RepairBooking>> =>
+export const createRepairAction = async (input: RepairInput): Promise<ActionResponse<RepairBooking>> =>
   run(async () => {
     const res = await serverMutation('/api/repairs', input, 'POST');
     revalidatePath('/dashboard/user/repairs');
@@ -42,7 +42,7 @@ export const createRepairAction = (input: RepairInput): Promise<ActionResponse<R
     return res;
   });
 
-export const createTradeInAction = (input: TradeInInput): Promise<ActionResponse<TradeInRequest>> =>
+export const createTradeInAction = async (input: TradeInInput): Promise<ActionResponse<TradeInRequest>> =>
   run(async () => {
     const res = await serverMutation('/api/trade-ins', input, 'POST');
     revalidatePath('/dashboard/user/trade-ins');
@@ -50,19 +50,19 @@ export const createTradeInAction = (input: TradeInInput): Promise<ActionResponse
     return res;
   });
 
-export const getMyRepairsAction = (): Promise<ActionResponse<RepairBooking[]>> =>
+export const getMyRepairsAction = async (): Promise<ActionResponse<RepairBooking[]>> =>
   run(() => serverFetch('/api/repairs/my'));
 
-export const getMyTradeInsAction = (): Promise<ActionResponse<TradeInRequest[]>> =>
+export const getMyTradeInsAction = async (): Promise<ActionResponse<TradeInRequest[]>> =>
   run(() => serverFetch('/api/trade-ins/my'));
 
-export const getAllRepairsAdminAction = (): Promise<ActionResponse<RepairBooking[]>> =>
+export const getAllRepairsAdminAction = async (): Promise<ActionResponse<RepairBooking[]>> =>
   run(() => serverFetch('/api/repairs/admin/all'));
 
-export const getAllTradeInsAdminAction = (): Promise<ActionResponse<TradeInRequest[]>> =>
+export const getAllTradeInsAdminAction = async (): Promise<ActionResponse<TradeInRequest[]>> =>
   run(() => serverFetch('/api/trade-ins/admin/all'));
 
-export const updateRepairStatusAction = (id: string, status: string): Promise<ActionResponse<RepairBooking>> =>
+export const updateRepairStatusAction = async (id: string, status: string): Promise<ActionResponse<RepairBooking>> =>
   run(async () => {
     const res = await serverMutation(`/api/repairs/admin/${id}`, { status }, 'PATCH');
     revalidatePath('/dashboard/admin/repairs');
@@ -70,7 +70,7 @@ export const updateRepairStatusAction = (id: string, status: string): Promise<Ac
     return res;
   });
 
-export const updateTradeInStatusAction = (id: string, status: string): Promise<ActionResponse<TradeInRequest>> =>
+export const updateTradeInStatusAction = async (id: string, status: string): Promise<ActionResponse<TradeInRequest>> =>
   run(async () => {
     const res = await serverMutation(`/api/trade-ins/admin/${id}`, { status }, 'PATCH');
     revalidatePath('/dashboard/admin/trade-ins');
