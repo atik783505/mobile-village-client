@@ -8,7 +8,7 @@ import type { ActionResponse, RepairBooking, TradeInRequest } from '@/types';
 // BOTH x-user-id and x-session-token (see lib/core/server.ts) and the booking
 // is linked to their account. Guests send no auth headers (optionalAuth).
 
-export interface RepairInput {
+interface RepairInput {
   name: string;
   phone: string;
   phoneModel: string;
@@ -17,7 +17,7 @@ export interface RepairInput {
   preferredDate: string;
 }
 
-export interface TradeInInput {
+interface TradeInInput {
   name: string;
   phone: string;
   oldModel: string;
