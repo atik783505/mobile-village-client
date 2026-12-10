@@ -45,6 +45,7 @@ const navLinkMap = {
     { name: "Repair Bookings", href: "/dashboard/admin/repairs", icon: LuWrench },
     { name: "Trade-In Requests", href: "/dashboard/admin/trade-ins", icon: LuRefreshCcw },
     { name: "Sales Report", href: "/dashboard/admin/reports", icon: LuHistory },
+    { name: "Blacklisted Numbers", href: "/dashboard/admin/blacklist", icon: LuCircleX },
   ]
 };
 

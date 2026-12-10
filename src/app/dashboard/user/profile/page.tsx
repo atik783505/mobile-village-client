@@ -6,6 +6,7 @@ import { User, Mail, Phone, MapPin, Image as ImageIcon, Lock, Package, Heart, Sa
 import { useSession, authClient } from '@/lib/auth-client';
 import { getProfileAction, updateProfileAction } from '@/lib/actions/profile';
 import { friendlyError } from '@/lib/friendly-error';
+import { isValidBdPhone, normalizeBdPhone, BD_PHONE_ERROR } from '@/lib/phone';
 
 const EXTRAS_KEY = 'mv_profile_extras';
 
@@ -59,9 +60,10 @@ export default function ProfilePage() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (phone.trim() && !isValidBdPhone(phone)) { setMessage({ ok: false, text: BD_PHONE_ERROR }); return; }
     setSaving(true); setMessage(null);
     try {
-      localStorage.setItem(EXTRAS_KEY, JSON.stringify({ phone: phone.trim(), address: address.trim() }));
+      localStorage.setItem(EXTRAS_KEY, JSON.stringify({ phone: normalizeBdPhone(phone) ?? '', address: address.trim() }));
       const res = await updateProfileAction({ name: name.trim(), image: image.trim() || null });
       if (!res.success) throw new Error(res.message || 'Could not update profile.');
       await authClient.updateUser({ name: name.trim(), image: image.trim() || undefined }).catch(() => {});
