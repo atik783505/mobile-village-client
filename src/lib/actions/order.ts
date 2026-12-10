@@ -74,3 +74,24 @@ export const updateOrderStatusAction = async (
     return { success: false, message: msg };
   }
 };
+
+// Customer — nijer order cancel (PENDING/PREORDER only, server enforced)
+export const cancelOrderAction = async (
+  orderId: string,
+  reason?: string
+): Promise<ActionResponse<Order>> => {
+  try {
+    const res = await serverMutation(
+      `/api/orders/${orderId}/cancel`,
+      reason ? { reason } : {},
+      'PATCH'
+    );
+    revalidatePath('/dashboard/user/orders');
+    revalidatePath(`/dashboard/user/orders/${orderId}`);
+    revalidatePath('/dashboard');
+    return { success: true, data: res.data, message: res.message };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Something went wrong';
+    return { success: false, message: msg };
+  }
+};

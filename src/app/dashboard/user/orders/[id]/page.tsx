@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Package, MapPin, Phone, CreditCard, Calendar, CheckCircle2, Circle } from 'lucide-react';
 import { unstable_noStore as noStore } from 'next/cache';
+import CancelOrderButton from '@/components/CancelOrderButton';
 
 const statusColor: Record<string, string> = {
   PENDING: 'bg-amber-100 text-amber-700',
@@ -70,6 +71,13 @@ export default async function OrderDetailPage({
           {order.orderStatus}
         </span>
       </div>
+
+      {['PENDING', 'PREORDER'].includes(order.orderStatus) && (
+        <div className="flex justify-end"><CancelOrderButton orderId={order.id} /></div>
+      )}
+      {['CONFIRMED', 'PACKED', 'SHIPPED'].includes(order.orderStatus) && (
+        <p className="text-xs text-gray-400">Order confirm hoye geche — cancel korte dokan-e call korun.</p>
+      )}
 
       {/* Order timeline */}
       {!isCancelled ? (
