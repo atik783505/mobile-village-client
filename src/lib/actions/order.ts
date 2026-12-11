@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { serverFetch, serverMutation, guestMutation } from '../core/server';
-import { ActionResponse, CreateOrderPayload, Order } from '@/types';
+import { ActionResponse, CreateOrderPayload, Order, OrderStatusHistoryEntry } from '@/types';
 
 // Logged-in user — DB cart থেকে order
 export const createOrderAction = async (
@@ -99,7 +99,8 @@ export const cancelOrderAction = async (
 // Guest order tracking — phone + order code, no login
 export type TrackedOrder = {
   code: string; status: string; estimate: string;
-  timeline: { status: string; done: boolean; current: boolean }[];
+  timeline: { status: string; done: boolean; current: boolean; at: string | null }[];
+  history: { fromStatus: string | null; toStatus: string; actor: string; reason: string | null; createdAt: string }[];
   customerName: string; maskedAddress: string; phone: string;
   totalPrice: number; discountAmount: number; paymentMethod: string;
   createdAt: string; updatedAt: string;
@@ -111,6 +112,30 @@ export const trackGuestOrderAction = async (
   try {
     const res = await guestMutation('/api/orders/track', { phone, orderId }, 'POST');
     return { success: true, data: res.data, message: res.message };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Something went wrong';
+    return { success: false, message: msg };
+  }
+};
+
+// Status history — customer nijer order, admin jekono order
+export const getMyOrderHistoryAction = async (
+  orderId: string
+): Promise<ActionResponse<OrderStatusHistoryEntry[]>> => {
+  try {
+    const res = await serverFetch(`/api/orders/${orderId}/history`);
+    return { success: true, data: res.data };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Something went wrong';
+    return { success: false, message: msg };
+  }
+};
+export const getAdminOrderHistoryAction = async (
+  orderId: string
+): Promise<ActionResponse<OrderStatusHistoryEntry[]>> => {
+  try {
+    const res = await serverFetch(`/api/orders/admin/${orderId}/history`);
+    return { success: true, data: res.data };
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Something went wrong';
     return { success: false, message: msg };

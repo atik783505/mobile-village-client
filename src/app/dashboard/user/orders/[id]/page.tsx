@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Package, MapPin, Phone, CreditCard, Calendar, CheckCircle2, Circle } from 'lucide-react';
 import { unstable_noStore as noStore } from 'next/cache';
 import CancelOrderButton from '@/components/CancelOrderButton';
+import OrderStatusHistory, { formatHistoryDate } from '@/components/OrderStatusHistory';
 
 const statusColor: Record<string, string> = {
   PENDING: 'bg-amber-100 text-amber-700',
@@ -42,6 +43,10 @@ export default async function OrderDetailPage({
 
   const currentStep = statusOrder.indexOf(order.orderStatus);
   const isCancelled = order.orderStatus === 'CANCELLED';
+  const history = order.statusHistory ?? [];
+  const dateByStatus = new Map<string, string>();
+  for (const h of history) dateByStatus.set(h.toStatus, h.createdAt);
+  const cancelEntry = [...history].reverse().find((h) => h.toStatus === 'CANCELLED');
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -109,6 +114,11 @@ export default async function OrderDetailPage({
                     <p className={`text-xs mt-0.5 ${done ? 'text-gray-500' : 'text-gray-300'}`}>
                       {step.desc}
                     </p>
+                    {dateByStatus.get(step.key) && (
+                      <p className="text-xs mt-0.5 font-medium text-emerald-600">
+                        {formatHistoryDate(dateByStatus.get(step.key)!)}
+                      </p>
+                    )}
                   </div>
                 </div>
               );
@@ -122,10 +132,19 @@ export default async function OrderDetailPage({
           </div>
           <div>
             <p className="text-sm font-bold text-red-700">Order Cancelled</p>
-            <p className="text-xs text-red-500 mt-0.5">This order has been cancelled.</p>
+            <p className="text-xs text-red-500 mt-0.5">
+              This order has been cancelled.
+              {cancelEntry ? ` ${formatHistoryDate(cancelEntry.createdAt)}` : ''}
+              {cancelEntry?.reason ? ` — ${cancelEntry.reason}` : ''}
+            </p>
           </div>
         </div>
       )}
+
+      {/* Full status history log (ke/kokhon) */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+        <OrderStatusHistory history={history} />
+      </div>
 
       {/* Order items */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">

@@ -116,6 +116,17 @@ export interface OrderItem {
     };
 }
 
+export interface OrderStatusHistoryEntry {
+    id: string;
+    orderId: string;
+    fromStatus: string | null;
+    toStatus: string;
+    actor: string; // admin | customer | system
+    actorId?: string | null;
+    reason?: string | null;
+    createdAt: string;
+}
+
 export interface Order {
     id: string;
     customerName: string;
@@ -127,4 +138,5 @@ export interface Order {
     createdAt: string;
     updatedAt: string;
     items: OrderItem[];
+    statusHistory?: OrderStatusHistoryEntry[];
 }

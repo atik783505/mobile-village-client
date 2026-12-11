@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { PackageSearch, CheckCircle2, Circle, Loader2 } from 'lucide-react';
 import { trackGuestOrderAction, type TrackedOrder } from '@/lib/actions/order';
 import { normalizeBdPhone, BD_PHONE_ERROR } from '@/lib/phone';
+import OrderStatusHistory, { formatHistoryDate } from '@/components/OrderStatusHistory';
 
 const LABELS: Record<string, string> = {
   PENDING: 'Order received', CONFIRMED: 'Confirmed', PACKED: 'Packed',
@@ -74,12 +75,22 @@ export default function TrackOrderClient() {
                     {s.done
                       ? <CheckCircle2 className={`h-5 w-5 ${s.current ? 'text-emerald-600' : 'text-emerald-400'}`} />
                       : <Circle className="h-5 w-5 text-gray-300" />}
-                    <span className={s.done ? 'font-medium text-gray-900' : 'text-gray-400'}>{LABELS[s.status]}</span>
+                    <span className={s.done ? 'font-medium text-gray-900' : 'text-gray-400'}>
+                      {LABELS[s.status]}
+                      {s.at && <span className="ml-2 text-xs font-normal text-emerald-600">{formatHistoryDate(s.at)}</span>}
+                    </span>
                   </li>
                 ))}
               </ol>
             )}
 
+            {order.history && order.history.length > 0 && (
+              <div className="border-t border-gray-100 pt-4">
+                <OrderStatusHistory
+                  history={order.history.map((h, i) => ({ ...h, id: `track-${i}`, orderId: order.code }))}
+                />
+              </div>
+            )}
             <div className="space-y-2 border-t border-gray-100 pt-4">
               {order.items.map((i, idx) => (
                 <div key={idx} className="flex justify-between text-sm">

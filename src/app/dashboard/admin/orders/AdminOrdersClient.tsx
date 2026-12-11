@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Order } from '@/types';
 import { updateOrderStatusAction } from '@/lib/actions/order';
 import { friendlyError } from '@/lib/friendly-error';
 import { Package, ChevronDown, Search, CheckCircle2, XCircle } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
+import OrderStatusHistory from '@/components/OrderStatusHistory';
 
 const STATUSES = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'PREORDER'];
 
@@ -47,6 +48,7 @@ export default function AdminOrdersClient({
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
   const filtered = orders.filter((o) => {
     const matchSearch =
@@ -83,7 +85,14 @@ export default function AdminOrdersClient({
       }
       const updatedStatus = res.data?.orderStatus ?? newStatus;
       setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? { ...o, orderStatus: updatedStatus } : o)),
+        prev.map((o) => (o.id === order.id ? {
+          ...o, orderStatus: updatedStatus,
+          statusHistory: [...(o.statusHistory ?? []), {
+            id: `local-${Date.now()}`, orderId: o.id,
+            fromStatus: order.orderStatus, toStatus: updatedStatus,
+            actor: 'admin', reason: null, createdAt: new Date().toISOString(),
+          }],
+        } : o)),
       );
       setSuccess(
         `Order #${order.id.slice(-8).toUpperCase()} ekhon ${updatedStatus}.`,
@@ -182,7 +191,8 @@ export default function AdminOrdersClient({
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((order) => (
-                  <tr key={order.id} className="hover:bg-gray-50/60 transition-colors">
+                  <Fragment key={order.id}>
+                  <tr className="hover:bg-gray-50/60 transition-colors">
                     <td className="px-4 py-3.5 font-mono text-xs text-gray-600">
                       #{order.id.slice(-8).toUpperCase()}
                     </td>
@@ -235,11 +245,26 @@ export default function AdminOrdersClient({
                             {!NEXT_STATUS[order.orderStatus] && !CANCELLABLE.has(order.orderStatus) && (
                               <span className="text-[11px] text-gray-400">Final status</span>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => setHistoryId(historyId === order.id ? null : order.id)}
+                              className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
+                            >
+                              {historyId === order.id ? 'Hide history' : 'History'}
+                            </button>
                           </span>
                         )}
                       </div>
                     </td>
                   </tr>
+                  {historyId === order.id && (
+                    <tr key={`${order.id}-history`} className="bg-gray-50/60">
+                      <td colSpan={8} className="px-6 py-4">
+                        <OrderStatusHistory history={order.statusHistory} title={`Order #${order.id.slice(-8).toUpperCase()} — Status History`} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
