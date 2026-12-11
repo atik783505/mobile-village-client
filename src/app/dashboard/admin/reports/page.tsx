@@ -10,6 +10,8 @@ import Spinner from '@/components/ui/Spinner';
 export default function ReportsPage() {
   const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState<'daily' | 'monthly'>('daily');
+  const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
 
   useEffect(() => {
     const loadReport = async () => {
@@ -17,7 +19,7 @@ export default function ReportsPage() {
       const res = await getReportAction();
       setReport(res.success && res.data
         ? res.data
-        : { revenueByDay: {}, bestSellers: [], lowStock: [], outOfStock: [], totalRevenue: 0, orderCount: 0 });
+        : { daily: [], monthly: [], revenueByDay: {}, bestSellers: [], lowStock: [], outOfStock: [], totalRevenue: 0, orderCount: 0 });
       setLoading(false);
     };
     loadReport();
@@ -31,14 +33,29 @@ export default function ReportsPage() {
     );
   }
 
-  const days = Object.entries(report.revenueByDay).sort(([a], [b]) => a.localeCompare(b));
-  const maxRev = Math.max(...days.map(([, v]) => v), 1);
+  // Chart series: daily = last 30 days, monthly = last 12 months
+  // (Asia/Dhaka). Revenue counts DELIVERED orders only; orders counts
+  // non-cancelled orders placed. Falls back to legacy revenueByDay if
+  // an older server is still live.
+  const series = (range === 'daily'
+    ? (report.daily?.length
+        ? report.daily.map((d) => ({ key: d.date, label: d.date.slice(5), revenue: d.revenue, orders: d.orders }))
+        : Object.entries(report.revenueByDay).sort(([a], [b]) => a.localeCompare(b))
+            .map(([date, revenue]) => ({ key: date, label: date.slice(5), revenue, orders: 0 })))
+    : (report.monthly ?? []).map((m) => ({
+        key: m.month,
+        label: new Date(`${m.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }),
+        revenue: m.revenue, orders: m.orders,
+      })));
+  const maxVal = Math.max(...series.map((d) => d[metric]), 1);
+  const seriesTotal = series.reduce((sum, d) => sum + d[metric], 0);
+  const fmtVal = (v: number) => metric === 'revenue' ? `৳${v.toLocaleString()}` : `${v}`;
 
   return (
     <div className="space-y-8">
       <div className="border-b border-gray-100 pb-5">
         <h1 className="text-2xl font-bold text-gray-900">Sales Report</h1>
-        <p className="text-sm text-gray-500 mt-1">Last 14 days</p>
+        <p className="text-sm text-gray-500 mt-1">Din / mash onujayi sales — revenue sudhu delivered order theke (COD collection)</p>
       </div>
 
       {/* Summary stats */}
@@ -61,24 +78,56 @@ export default function ReportsPage() {
         ))}
       </div>
 
-      {/* Revenue chart (simple bar) */}
+      {/* Sales chart: daily 30 days / monthly 12 months, revenue/orders */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-base font-bold text-gray-900 mb-5">Daily Revenue</h2>
-        {days.length === 0 ? (
-          <p className="text-sm text-gray-400">No revenue data yet.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">
+              {range === 'daily' ? 'Daily Sales — Last 30 Days' : 'Monthly Sales — Last 12 Months'}
+            </h2>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {metric === 'revenue' ? 'Revenue (delivered only)' : 'Orders (cancelled bad)'} · Total {fmtVal(seriesTotal)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="inline-flex rounded-xl bg-gray-100 p-1">
+              {([['daily', 'Din (30)'], ['monthly', 'Mash (12)']] as const).map(([v, label]) => (
+                <button key={v} type="button" onClick={() => setRange(v)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${range === v ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex rounded-xl bg-gray-100 p-1">
+              {([['revenue', 'Revenue ৳'], ['orders', 'Orders']] as const).map(([v, label]) => (
+                <button key={v} type="button" onClick={() => setMetric(v)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${metric === v ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {series.length === 0 || seriesTotal === 0 ? (
+          <p className="text-sm text-gray-400">
+            {metric === 'revenue' ? 'Ei somoye delivered order nai — revenue ekhono ৳0.' : 'Ei somoye order nai.'}
+          </p>
         ) : (
-          <div className="flex items-end gap-1.5 h-40 overflow-x-auto pb-6">
-            {days.map(([day, rev]) => {
-              const pct = (rev / maxRev) * 100;
+          <div className="flex items-end gap-1.5 h-44 overflow-x-auto pb-1">
+            {series.map((d) => {
+              const v = d[metric];
+              const pct = (v / maxVal) * 100;
               return (
-                <div key={day} className="flex flex-col items-center gap-1 min-w-[2.5rem]">
-                  <span className="text-[9px] text-gray-400 font-medium">৳{(rev/1000).toFixed(0)}k</span>
+                <div key={d.key} className="flex h-full flex-col items-center justify-end gap-1 min-w-[2.5rem] flex-1">
+                  <span className="text-[9px] text-gray-400 font-medium whitespace-nowrap">
+                    {v === 0 ? '' : metric === 'revenue' ? `৳${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : v}
+                  </span>
                   <div
-                    className="w-8 rounded-t-lg bg-emerald-500 hover:bg-emerald-600 transition-colors"
-                    style={{ height: `${Math.max(pct, 4)}%` }}
-                    title={`৳${rev.toLocaleString()}`}
+                    className={`w-8 max-w-full rounded-t-lg transition-colors ${metric === 'revenue' ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-blue-500 hover:bg-blue-600'}`}
+                    style={{ height: `${Math.max(pct, v > 0 ? 4 : 1)}%` }}
+                    title={`${d.key}: ${fmtVal(v)}${metric === 'revenue' ? ` · ${d.orders} orders` : ''}`}
                   />
-                  <span className="text-[9px] text-gray-400">{day.slice(5)}</span>
+                  <span className="text-[9px] text-gray-400 whitespace-nowrap">{d.label}</span>
                 </div>
               );
             })}

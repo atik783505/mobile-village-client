@@ -6,6 +6,8 @@ import { TrustStrip } from "@/components/Trust&GuaranteeStrip";
 import { TestimonialsSection } from "@/components/Testimonials";
 import { NewsletterSection } from "@/components/Newsletter";
 import { getAllProducts, type CategoryData } from "@/lib/api/product";
+import CouponBanner, { type PublicCouponBanner } from "@/components/CouponBanner";
+import { serverFetch } from "@/lib/core/server";
 import type { ProductData } from "@/types";
 
 // Single server-side product fetch for the whole home page.
@@ -15,6 +17,10 @@ import type { ProductData } from "@/types";
 // from the same list, mirroring the API's flash-sale rule.
 export default async function Home() {
   const products: ProductData[] = (await getAllProducts().catch(() => [])) ?? [];
+  // Featured coupon share banner (server hides expired/invalid ones).
+  const couponBanner: PublicCouponBanner | null = await serverFetch("/api/coupons/banner")
+    .then((res) => res.data ?? null)
+    .catch(() => null);
   const available = products.filter((p) => p.isAvailable !== false);
 
   const byCategory = new Map<string, CategoryData>();
@@ -41,6 +47,7 @@ export default async function Home() {
 
   return (
     <div className="bg-white text-slate-900">
+      <CouponBanner banner={couponBanner} />
       <Hero />
       <div className="border-y border-slate-100 bg-slate-50/60">
         <TrustStrip />
