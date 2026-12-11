@@ -95,3 +95,24 @@ export const cancelOrderAction = async (
     return { success: false, message: msg };
   }
 };
+
+// Guest order tracking — phone + order code, no login
+export type TrackedOrder = {
+  code: string; status: string; estimate: string;
+  timeline: { status: string; done: boolean; current: boolean }[];
+  customerName: string; maskedAddress: string; phone: string;
+  totalPrice: number; discountAmount: number; paymentMethod: string;
+  createdAt: string; updatedAt: string;
+  items: { name: string; quantity: number; price: number; image: string | null }[];
+};
+export const trackGuestOrderAction = async (
+  phone: string, orderId: string
+): Promise<ActionResponse<TrackedOrder>> => {
+  try {
+    const res = await guestMutation('/api/orders/track', { phone, orderId }, 'POST');
+    return { success: true, data: res.data, message: res.message };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Something went wrong';
+    return { success: false, message: msg };
+  }
+};

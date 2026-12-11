@@ -340,13 +340,13 @@ export default function CheckoutClient({ serverCart }: CheckoutClientProps) {
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 text-left">
               <p className="font-semibold mb-1">Want to track this order?</p>
               <p className="text-xs text-amber-700 mb-2">
-                Create an account or sign in to view your order history and get status updates.
+                Ei order code-ta save kore rakho — phone number + code diye login charai /track-order page-e status dekhte parba.
               </p>
               <Link
-                href="/register"
+                href="/track-order"
                 className="text-xs font-semibold text-amber-900 underline mr-3"
               >
-                Create Account
+                Track This Order
               </Link>
               <Link href="/signin" className="text-xs font-semibold text-amber-900 underline">
                 Sign In

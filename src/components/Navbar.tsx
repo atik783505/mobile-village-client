@@ -23,7 +23,7 @@ function getFallbackText(name?: string | null) {
 }
 
 const quickLinks = [
-  { label: 'Track My Order', href: '/dashboard/user/orders', icon: Package },
+  { label: 'Track My Order', href: '/track-order', icon: Package },
   { label: 'Book a Repair', href: '/repair', icon: Wrench },
   { label: 'Trade-In / Exchange', href: '/trade-in', icon: RefreshCcw },
   { label: 'My Wishlist', href: '/dashboard/user/wishlist', icon: Heart },

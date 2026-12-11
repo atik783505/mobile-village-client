@@ -17,7 +17,7 @@ const footerLinks = {
   services: [
     { label: 'Book a Repair', href: '/repair' },
     { label: 'Trade-In / Exchange', href: '/trade-in' },
-    { label: 'Track Your Order', href: '/dashboard/user/orders' },
+    { label: 'Track Your Order', href: '/track-order' },
   ],
   account: [
     { label: 'Sign In', href: '/signin' },
